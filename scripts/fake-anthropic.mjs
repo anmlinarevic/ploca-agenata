@@ -15,6 +15,7 @@ const odgovor = (content, stop_reason, usage) => ({
 const AGENTI = [
   ['konkurencija', 'praćenje konkurencije'], ['koordinator', 'Vlasnik razgovara samo s tobom'], ['seo', 'SEO agent obrta'],
   ['ai', 'agent za AI vidljivost'], ['sadrzaj', 'agent za sadržaj obrta'], ['lokalno', 'agent za lokalni marketing'], ['oglasi', 'agent za oglase'],
+  ['analiticar', 'Analitičar mreža obrta'],
 ];
 const koji = (telo) => {
   const sustav = typeof telo.system === 'string' ? telo.system : JSON.stringify(telo.system);

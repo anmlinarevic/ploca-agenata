@@ -54,7 +54,7 @@ const tKoord = izdaj('koordinator', pepperTest);
 const tKonk = izdaj('konkurencija', pepperTest);
 const tSeo = izdaj('seo', pepperTest);
 const tKreator = izdaj('kreator', pepperTest);
-const agentTokeni = { piccolini: Object.fromEntries(['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno'].map((a) => [a, izdaj(a, pepperMcp)])) };
+const agentTokeni = { piccolini: Object.fromEntries(['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'analiticar'].map((a) => [a, izdaj(a, pepperMcp)])) };
 
 const korisnik = (...a) => spawnSync('node', ['scripts/novi-korisnik.mjs', ...a], { encoding: 'utf8' }).stdout;
 writeFileSync('tenants/piccolini/token-test-korisnici.sql',
