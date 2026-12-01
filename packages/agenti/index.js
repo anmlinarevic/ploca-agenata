@@ -1,7 +1,7 @@
 // Definicije agenata za izvršitelj. Tekst uputa je u .md datotekama (Wrangler ih učitava kao tekst).
 // `web`: što agent smije na webu (server alati Claude API-ja): true = pretraga i dohvat stranica,
 //        'dohvat' = samo čitanje poznatih stranica, 'pretraga' = samo pretraga, false = ništa.
-// Alate ploče određuje token agenta (scripts/novi-token.mjs, PRESETI), ne ova datoteka.
+// Alate ploče određuje token agenta (zadano u scripts/preseti-alata.mjs; novi token: novi-token.mjs, postojeći: prava-agenata.mjs), ne ova datoteka.
 // `model` i `effort`: koordinator razgovara s vlasnikom i raspoređuje posao (Opus); ostali rade na zadanom modelu
 // izvršitelja (env.MODEL, Sonnet) da bi bili jeftiniji. Mijenja se varijablama MODEL_KOORDINATOR i EFFORT_KOORDINATOR.
 import konkurencija from './konkurencija.md';

@@ -3,8 +3,9 @@
 import { TOOLS as CITANJE, pozoviAlat } from './alati.js';
 import { PISANJE } from './alati-pisanje.js';
 import { OBJAVE, prijenos } from './alati-objave.js';
+import { POSLOVANJE } from './alati-poslovanje.js';
 
-const TOOLS = [...CITANJE, ...PISANJE, ...OBJAVE];
+const TOOLS = [...CITANJE, ...POSLOVANJE, ...PISANJE, ...OBJAVE];
 
 const PROTOCOL = '2025-03-26';
 const json = (obj, status = 200) =>

@@ -4,19 +4,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
-// Zadani alati po ulozi agenta (najmanje potrebno). Treći argument: '*', popis ili 'zadano'.
-const CITANJE = 'dohvati_registar,dohvati_izvjestaje,dohvati_izvjestaj,dohvati_odobrene_odluke,dohvati_nove_zadatke,dohvati_otvorene_odluke,dohvati_tjedne,dohvati_mjesecno,dohvati_aktivnost,dohvati_napredak,dohvati_konkurente,izvezi_ploca';
-const PRESETI = {
-  koordinator: '*',
-  konkurencija: `${CITANJE},azuriraj_konkurenta,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
-  seo: `${CITANJE},spremi_registar,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
-  ai: `${CITANJE},spremi_registar,upisi_mjesecno,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
-  sadrzaj: `${CITANJE},spremi_registar,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
-  lokalno: `${CITANJE},spremi_registar,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
-  oglasi: `${CITANJE},dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
-  // Claude Code sesije koje izrađuju objave: samo prijedlozi, bez odobravanja (odobrava vlasnik na ploči).
-  kreator: `${CITANJE},dodaj_aktivnost,zatrazi_ucitavanje,predlozi_plan_tjedna,predlozi_objavu,azuriraj_objavu,dohvati_objave,dohvati_racune,dohvati_knjiznicu,zatrazi_preuzimanje`,
-};
+// Zadani alati po ulozi agenta su u preseti-alata.mjs. Treći argument: '*', popis ili 'zadano'.
+import { CITANJE, PRESETI } from './preseti-alata.mjs';
+
 const [zakupac, agent, alatiArg = 'zadano', izlaz] = process.argv.slice(2);
 const alati = alatiArg === 'zadano' ? (PRESETI[agent] ?? CITANJE) : alatiArg;
 const pepper = process.env.TOKEN_PEPPER ?? '';

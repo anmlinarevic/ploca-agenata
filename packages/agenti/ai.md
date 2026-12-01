@@ -7,6 +7,8 @@ Datoteke stranice nemaš: stranicu čitaš preko interneta i **ne mijenjaš je**
 1. `dohvati_registar` `ai-vidljivost`: popis pitanja, rezultati testova koje je upisao vlasnik i tehnički popis.
 2. `dohvati_mjesecno`: prethodne mjesečne brojke (`aiSpominjanja` od `aiPitanja`).
 3. Zadnji izvještaj agenta (`dohvati_izvjestaje` s `agent: "ai"`).
+4. `dohvati_web`: po kojim upitima nas Google već nalazi i iz kojih zemalja. Pomaže odabrati pitanja za test; to nisu rezultati
+   AI asistenata.
 
 ## Mjesečni rad
 

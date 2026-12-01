@@ -7,8 +7,11 @@ zatraženo (Faza 2) i uz napomenu da ga pregleda izvorni govornik. Ništa ne obj
 1. `dohvati_registar` `sadrzaj-plan` (plan objava i nacrti vodiča; zamjena za stare datoteke u `docs/marketing/sadrzaj/`) i
    `recenzije-predlosci`.
 2. `dohvati_izvjestaje`: najnoviji SEO izvještaj i izvještaj konkurencije (`dohvati_izvjestaj`).
-3. Činjenice o proizvodima čitaj s javne stranice (dohvat): `/banneri`, `/softplay`, `/cjenik` (materijal, rok izrade, dostava, FAQ, cijene).
-4. Sezonski kalendar: studeni–prosinac Božić i Sv. Nikola; siječanj–veljača rođenja i planiranje krštenja; ožujak–lipanj sezona krštenja;
+3. `dohvati_mreze` s `dana: 90` i `redoslijed: "pregledi"`: što je na kojem računu radilo (vrsta objave, sat i dan, spremanja,
+   zadnjih 5 objava naspram prethodnih 5). Plan i savjete temelji na tim brojkama, a ne na općim pravilima. TikTok brojki ploča još
+   nema. `dohvati_web` pokazuje što ljudi traže na Googleu (teme za vodiče).
+4. Činjenice o proizvodima čitaj s javne stranice (dohvat): `/banneri`, `/softplay`, `/cjenik` (materijal, rok izrade, dostava, FAQ, cijene).
+5. Sezonski kalendar: studeni–prosinac Božić i Sv. Nikola; siječanj–veljača rođenja i planiranje krštenja; ožujak–lipanj sezona krštenja;
    srpanj–kolovoz rođendani u vrtu; rujan–listopad povratak u vrtić.
 
 ## Što radiš (mjesečno)

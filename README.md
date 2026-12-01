@@ -26,8 +26,14 @@ npm run dev            # u drugom terminalu: TOKEN=pl_... npm test
 Alati: `dodaj_odluku` (najviše 3 tjedno po agentu), `azuriraj_odluku_izvrsenje` (samo odobrene), `azuriraj_zadatak`,
 `upisi_mjesecno`, `oznaci_napredak`, `dodaj_aktivnost`, `azuriraj_konkurenta` (naš red samo uz `odluka_id` odobrene odluke).
 Svaka promjena upisuje red u `audit_log` u istom D1 batchu. Tokeni po ulozi agenta: `scripts/novi-token.mjs <zakupac> <agent>`
-(zadani skup alata po agentu, vidi PRESETI). Test sa svježom lokalnom bazom: `npm test -- <mapa-s-izvozom>` →
+(zadani skup alata po agentu je u `scripts/preseti-alata.mjs`; postojećim tokenima ih postavlja
+`node scripts/prava-agenata.mjs <zakupac> <izlaz.sql>`). Test sa svježom lokalnom bazom: `npm test -- <mapa-s-izvozom>` →
 `node scripts/test-lokalno.mjs <mapa>`.
+
+## Brojke za agente
+Alati za čitanje `dohvati_mreze`, `dohvati_web`, `dohvati_prodaju` i `dohvati_financije` (`apps/mcp/src/alati-poslovanje.js`)
+daju agentu iste brojke kao stranice Mreže, Web, Prodaja i Financije, sažeto da stanu u rezultat alata. Čitaju samo bazu: ključevi
+Mete, Googlea i Parre ostaju secreti dashboarda, a MCP ništa ne zove prema van. Test: `npm run test:alati`.
 
 ## Spajanje Claude Codea (koordinator)
 Kad je server na Cloudflareu, u repozitoriju klijenta `.mcp.json`:
