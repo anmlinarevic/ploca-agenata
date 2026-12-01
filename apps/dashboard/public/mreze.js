@@ -91,15 +91,15 @@
   function panelDodaj() {
     var m = S.dodaj;
     if (!m || m !== S.tab) return '';
-    var ime = MREZE[m], uvod, polje, gumb, koraci;
+    var ime = MREZE[m], uvod, polje, gumb, koraci, pomoc = m === 'tiktok' ? '' : pomocId(m === 'instagram');
     if (m === 'facebook') {
-      uvod = 'Isti Meta token vrijedi za sve stranice koje je korisniku sustava dodijeljena imovina. Novu stranicu dovoljno je dodijeliti tom korisniku u Meta Business Suiteu.';
-      polje = '<div class="polje"><label for="d-id">ID Facebook stranice</label><input id="d-id" type="text" inputmode="numeric" autocomplete="off" placeholder="npr. 104233998765432"><span class="sitno">Stranica, O stranici, Transparentnost stranice.</span></div>';
+      uvod = 'Ploča čita samo stranice koje su u Meta Business Suiteu dodijeljene korisniku sustava (istom kojem pripada token). Ako stranica tamo još nije dodijeljena, osvježavanje će javiti grešku.';
+      polje = '<div class="polje"><label for="d-id">ID Facebook stranice</label><input id="d-id" type="text" inputmode="numeric" autocomplete="off" placeholder="npr. 104233998765432"></div>';
       gumb = 'Dodaj stranicu';
       koraci = ['Ploča spremi stranicu i pročita je pri idućem osvježavanju (do 6 sati) ili klikom na „Osvježi”.', 'Ako stranica ima povezan Instagram, doda se i na tab Instagram.'];
     } else if (m === 'instagram') {
       uvod = 'Instagram račun čita se preko Facebook stranice na koju je povezan, i mora biti poslovni ili kreatorski.';
-      polje = '<div class="polje"><label for="d-id">ID povezane Facebook stranice</label><input id="d-id" type="text" inputmode="numeric" autocomplete="off" placeholder="npr. 104233998765432"><span class="sitno">Korisničko ime Instagram računa ploča pronađe sama pri prvom osvježavanju.</span></div>';
+      polje = '<div class="polje"><label for="d-id">ID povezane Facebook stranice</label><input id="d-id" type="text" inputmode="numeric" autocomplete="off" placeholder="npr. 104233998765432"></div>';
       gumb = 'Dodaj Instagram račun';
       koraci = ['Upišete ID stranice.', 'Uz Instagram se dodaje i Facebook stranica, ako je već niste dodali.', 'Pri prvom osvježavanju ploča pronađe Instagram i upiše njegovo korisničko ime.'];
     } else {
@@ -110,9 +110,20 @@
     }
     return '<form class="kartica dodaj" id="forma-dodaj" novalidate><div><h2 style="font-size:20px">Novi ' + ime + ' račun</h2><p class="sitno" style="margin:4px 0 0">' + uvod + '</p></div>' +
       '<div class="mreza-polja">' + polje + (m === 'tiktok' ? '' : '<div class="polje"><label for="d-naziv">Naziv na ploči (nije obavezno)</label><input id="d-naziv" type="text" maxlength="60" autocomplete="off" placeholder="npr. ' + (m === 'facebook' ? 'Piccolini Šivanje' : '@piccolini.sivanje') + '"></div>') +
-      '<div class="polje"><label for="d-usluga">Za koji posao je račun</label><select id="d-usluga"><option value="banneri">Banneri i šivanje</option><option value="igraonica">Igraonica</option><option value="oboje">Oboje</option></select></div></div>' +
+      '<div class="polje"><label for="d-usluga">Za koji posao je račun</label><select id="d-usluga"><option value="banneri">Banneri i šivanje</option><option value="igraonica">Igraonica</option><option value="oboje">Oboje</option></select></div></div>' + pomoc +
       '<div><span class="sitno" style="font-weight:600;color:var(--ink-mid)">Što se događa kad kliknete</span><ol class="koraci-dodavanja" style="margin-top:6px">' + koraci.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>' +
       '<div class="akcije-racuna"><button class="btn glavni" type="submit">' + gumb + '</button><button class="btn" type="button" data-dodaj-odustani="1">Odustani</button></div><p class="poruka greska" id="d-gr" aria-live="polite" style="margin:0"></p></form>';
+  }
+
+
+  /* Uputa gdje naći ID stranice: sklopljeno, da ne smeta onima koji ga već imaju. */
+  function pomocId(ig) {
+    return '<details class="pomoc-id"><summary>Gdje naći ID stranice?</summary><div class="sitno">' +
+      (ig ? '<p><b>Prvo saznaj koja je Facebook stranica povezana s Instagramom:</b> u aplikaciji Instagram otvori Uredi profil → Javni podaci o tvrtki → Stranica. Zatim pronađi ID te stranice (dolje).</p>' : '') +
+      '<p><b>1. Meta Business Suite (najpouzdanije):</b> otvori business.facebook.com, gore lijevo izaberi stranicu. U adresi preglednika piše <code>asset_id=123456789012345</code>: taj broj je ID.</p>' +
+      '<p><b>2. Na samoj stranici (računalo):</b> otvori stranicu → Informacije (About) → Transparentnost stranice (Page transparency) → „ID stranice”. Kod novijih stranica: tri točkice ili Postavke → Informacije o stranici.</p>' +
+      '<p><b>3. Iz adrese:</b> ako je adresa stranice oblika <code>facebook.com/profile.php?id=123456789012345</code>, broj nakon <code>id=</code> je ID. Ako u adresi stoji ime (npr. <code>/piccolini</code>), koristi 1. ili 2. način.</p>' +
+      '<p>ID je samo brojke (obično 15 znamenki). Nije isto što i korisničko ime stranice, a nije ni ID Instagram računa.</p></div></details>';
   }
 
   /* ---- status ---- */
