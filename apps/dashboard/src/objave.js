@@ -1,8 +1,9 @@
 /* Objave i knjižnica materijala na ploči. Claude objave predlaže preko MCP-a; ovdje ih čovjek odobrava,
  * vraća s komentarom, odbacuje i označava kao objavljene. Knjižnicu puni čovjek (učitavanje s mobitela). */
 import {
-  MIME, MAX_BAJTOVA, USLUGE, kljucZa, pripadaZakupcu, planDokument, objavaDokument, knjiznicaDokument, posluziObjekt,
+  MIME, MAX_BAJTOVA, USLUGE, kljucZa, pripadaZakupcu, planDokument, objavaDokument, knjiznicaDokument, posluziObjekt, koristenjeMaterijala,
 } from '../../../packages/poslovanje/objave.js';
+import { popisRacuna } from '../../../packages/poslovanje/racuni.js';
 
 const all = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
 const one = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).first();
@@ -72,7 +73,8 @@ export async function apiObjave(request, env, u, tenant, putanja, body, h) {
                 ORDER BY COALESCE(termin, kreirano) LIMIT 200`, tenant, prije),
       one(env, `SELECT COUNT(*) AS n, COALESCE(SUM(slobodno), 0) AS slobodno FROM knjiznica WHERE tenant_id = ?`, tenant),
     ]);
-    return json({ planovi: planovi.map(planDokument), objave: objave.map(objavaDokument), knjiznica: { ukupno: knj.n, slobodno: knj.slobodno } });
+    const racuni = (await popisRacuna(env.DB, tenant)).map((r) => ({ id: r.id, mreza: r.mreza, naziv: r.naziv, usluga: r.usluga }));
+    return json({ planovi: planovi.map(planDokument), objave: objave.map(objavaDokument), racuni, knjiznica: { ukupno: knj.n, slobodno: knj.slobodno } });
   }
 
   // Odobri, vrati s komentarom ili odbaci objavu koja čeka.
@@ -134,7 +136,9 @@ export async function apiObjave(request, env, u, tenant, putanja, body, h) {
   // Knjižnica: popis, oznake, brisanje.
   if (m === 'GET' && putanja === '/api/knjiznica') {
     const stavke = await all(env, `SELECT * FROM knjiznica WHERE tenant_id = ? ORDER BY kreirano DESC LIMIT 300`, tenant);
-    return json({ stavke: stavke.map(knjiznicaDokument) });
+    const [koristeno, racuni] = await Promise.all([koristenjeMaterijala(env.DB, tenant), popisRacuna(env.DB, tenant)]);
+    return json({ stavke: stavke.map((k) => ({ ...knjiznicaDokument(k), koristeno: koristeno[k.id] ?? [] })),
+      racuni: racuni.map((r) => ({ id: r.id, mreza: r.mreza, naziv: r.naziv, usluga: r.usluga })) });
   }
   if (m === 'POST' && (r = /^\/api\/knjiznica\/([\w-]+)$/.exec(putanja))) {
     const k = await one(env, `SELECT * FROM knjiznica WHERE tenant_id = ? AND id = ?`, tenant, r[1]);

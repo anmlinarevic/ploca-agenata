@@ -32,7 +32,7 @@ export const planDokument = (p) => ({
 });
 
 export const objavaDokument = (o) => ({
-  id: o.id, planId: o.plan_id, kanal: o.kanal, serija: o.serija, vrsta: o.vrsta, naslov: o.naslov, opis: o.opis,
+  id: o.id, planId: o.plan_id, kanal: o.kanal, racunId: o.racun_id ?? null, grupaId: o.grupa_id ?? null, serija: o.serija, vrsta: o.vrsta, naslov: o.naslov, opis: o.opis,
   scenarij: o.scenarij, termin: o.termin, mediji: parseJson(o.mediji_json, []), knjiznica: parseJson(o.knjiznica_json, []),
   aiOznaka: !!o.ai_oznaka, status: o.status, komentar: o.komentar, odlucenoAt: o.odluceno_at, objavljenoAt: o.objavljeno_at,
   poveznica: o.poveznica, izmjena: o.izmjena, kreirano: o.kreirano, azurirano: o.azurirano, version: o.version,
@@ -75,4 +75,16 @@ export async function posluziObjekt(bucket, kljuc, request, { preuzmi = null } =
   }
   h.set('content-length', String(obj.size));
   return new Response(obj.body, { headers: h });
+}
+
+/**
+ * Gdje je koji materijal iz knjižnice korišten: { materijal_id: [{ racunId, kanal, n }] }. Odbačene objave se ne broje.
+ * Objava iz vremena prije računa ima racunId null; ekran je prikazuje pod nazivom mreže.
+ */
+export async function koristenjeMaterijala(db, tenant) {
+  const redovi = (await db.prepare(`SELECT j.value AS materijal, o.racun_id AS racun_id, o.kanal AS kanal, COUNT(*) AS n
+    FROM objave o, json_each(o.knjiznica_json) j WHERE o.tenant_id = ? AND o.status <> 'odbaceno' GROUP BY j.value, o.racun_id, o.kanal ORDER BY n DESC`).bind(tenant).all()).results;
+  const out = {};
+  for (const r of redovi) (out[r.materijal] ||= []).push({ racunId: r.racun_id ?? null, kanal: r.kanal, n: r.n });
+  return out;
 }
