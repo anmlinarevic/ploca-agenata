@@ -40,7 +40,7 @@
     { id: 'claude', kod: 'CL', naziv: 'Opći zadatak', odjeli: ['web'], vrsta: 'ai', opis: 'Opći zadatak; promjene stranice radi Claude Code kao pull request.' },
     { id: 'planer', kod: 'PL', naziv: 'Planer narudžbi', odjeli: ['prodaja', 'proizvodnja'], vrsta: 'pravila', opis: 'Kalendar, kapacitet šivanja i upozorenja na rokove i naplatu. Izračun ploče, bez troška.' },
     { id: 'skladiste', kod: 'SK', naziv: 'Skladište', odjeli: ['proizvodnja'], vrsta: 'pravila', opis: 'Stanje tkanina i koliko slova još može. Izračun ploče, bez troška.' },
-    { id: 'analiticar', kod: 'AM', naziv: 'Analitičar mreža', odjeli: ['mreze'], vrsta: 'pravila', opis: 'Brojke s Instagrama i Facebooka i zaključci iz njih. Za sad izračun ploče; tjedni sažetak agenta dolazi kasnije.' },
+    { id: 'analiticar', kod: 'AM', naziv: 'Analitičar mreža', odjeli: ['mreze'], vrsta: 'ai', opis: 'Tjedno: što se na Instagramu i Facebooku promijenilo, zašto i što isprobati. Radi samo s brojkama s ploče.' },
     { id: 'upiti', kod: 'UP', naziv: 'Upiti', odjeli: ['prodaja'], vrsta: 'planiran', opis: 'Broji upite iz Gmaila i poruka. Kreće kad se spoji Gmail.' },
     { id: 'trendovi', kod: 'TR', naziv: 'Trendovi', odjeli: ['mreze'], vrsta: 'planiran', opis: 'Što raste kod sličnih računa.' },
     { id: 'kreator', kod: 'KS', naziv: 'Kreator objava', odjeli: ['mreze'], vrsta: 'planiran', opis: 'Claude u zakazanim sesijama izrađuje tjedni plan i objave za TikTok; ti ih odobravaš na stranici Objave.' },

@@ -203,11 +203,13 @@
     return { pts: out, korak: 7 };
   }
   function grafRazdoblja(r, rz) {
-    var dana = S.podaci.razdoblje.dana, mj = S.mjera === 'doseg' ? 'doseg' : 'pregledi';
+    // Ako Meta za račun ne daje dnevne preglede, graf ima samo doseg (bez izbora mjere i bez praznog okvira za preglede).
+    var bezPregleda = !!rz.dnevnoGreska && !rz.serija.some(function (x) { return x.pregledi != null; });
+    var dana = S.podaci.razdoblje.dana, mj = bezPregleda || S.mjera === 'doseg' ? 'doseg' : 'pregledi';
     var naziv = mj === 'doseg' ? 'Doseg (zbroj dana)' : 'Pregledi';
     var ser = seriju(rz.serija, mj, dana);
     var glava = '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-start"><div><h2>' + naziv + (dana > 1 ? (ser.korak === 1 ? ' po danu' : ' po tjednu') : '') + '</h2><span class="sitno" style="font-size:13.6px">' + dmg(S.podaci.razdoblje.od) + (dana > 1 ? ' – ' + dmg(S.podaci.razdoblje.do) : '') + '</span></div>' +
-      '<label class="sitno">Mjera <select id="mjera-grafa" class="mali"><option value="pregledi"' + (mj === 'pregledi' ? ' selected' : '') + '>Pregledi</option><option value="doseg"' + (mj === 'doseg' ? ' selected' : '') + '>Doseg (zbroj dana)</option></select></label></div>';
+      (bezPregleda ? '' : '<label class="sitno">Mjera <select id="mjera-grafa" class="mali"><option value="pregledi"' + (mj === 'pregledi' ? ' selected' : '') + '>Pregledi</option><option value="doseg"' + (mj === 'doseg' ? ' selected' : '') + '>Doseg (zbroj dana)</option></select></label>') + '</div>';
     if (dana === 1) return '<section class="kartica okvir">' + glava + '<p class="prazno">Za jedan dan nema grafa. Odaberite 7 dana ili dulje.</p></section>';
     if (ser.pts.length < 2) return '<section class="kartica okvir">' + glava + '<p class="prazno">' + (rz.dnevnoGreska ? 'Meta ne daje dnevne ' + (mj === 'pregledi' ? 'preglede' : 'brojke') + ' za ovaj račun: ' + esc(rz.dnevnoGreska) : 'Za ovo razdoblje još nema dnevnih brojki. Povijest se učitava u komadima po 30 dana, svakih 6 sati.') + '</p></section>';
     var W = 640, H = 220, L = 46, R = 12, T = 12, B = 26, pts = ser.pts, max = Math.max.apply(null, pts.map(function (p) { return p.v; })), korak = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1)))), vrh = Math.ceil(max / korak) * korak;
@@ -249,14 +251,15 @@
       var dd = S.podaci.razdoblje.dana, pr = rz.pregledi, ds = rz.doseg;
       var nepotpuno = rz.pokriveno < dd ? '<span class="pad">dnevnih brojki ima za ' + rz.pokriveno + ' od ' + dd + ' dana' + (rz.povijestDnevnoOd ? ' (učitano od ' + P.datum(rz.povijestDnevnoOd) + ')' : '') + '</span>' : '';
       var razlog = rz.dnevnoGreska ? '<span class="pad">Meta ne daje: ' + esc(rz.dnevnoGreska) + '</span>' : (rz.pokriveno === 0 ? 'dnevne brojke se još učitavaju (do 6 sati po komadu)' : '');
+      var bezPregleda = pr.vrijednost == null && !!rz.dnevnoGreska;   // Meta ne daje dnevne preglede: okvir se ne prikazuje
       kpi = [
-        ['Pregledi', pr.vrijednost == null ? '–' : tocke(pr.vrijednost), pr.vrijednost == null ? (razlog || 'nema dnevnih brojki za razdoblje') : (nepotpuno || (pr.promjena == null ? 'usporedba nije moguća: prethodno razdoblje nije učitano' : postotak(pr.promjena, 'naspram prethodnog razdoblja')))],
+        bezPregleda ? null : ['Pregledi', pr.vrijednost == null ? '–' : tocke(pr.vrijednost), pr.vrijednost == null ? (razlog || 'nema dnevnih brojki za razdoblje') : (nepotpuno || (pr.promjena == null ? 'usporedba nije moguća: prethodno razdoblje nije učitano' : postotak(pr.promjena, 'naspram prethodnog razdoblja')))],
         ['Doseg (zbroj dana)', ds.vrijednost == null ? '–' : tocke(ds.vrijednost), ds.vrijednost == null ? 'nema dnevnih brojki za razdoblje' : (ds.promjena == null ? 'ista se osoba broji svaki dan' : postotak(ds.promjena, 'naspram prethodnog razdoblja'))],
         ['Objave u razdoblju', String(rz.objaveBroj), rz.objaveDostupnoOd ? 'ploča čuva objave od ' + P.datum(rz.objaveDostupnoOd) : 'još nema spremljenih objava'],
         fb ? ['Zadnjih 5 objava', n(c.prosjekZadnjih5), c.promjena5 == null ? 'prosjek pregleda · usporedba kad bude 10 objava s brojkama' : postotak(c.promjena5, 'naspram prethodnih 5')]
           : ['Spremanja po objavi', c.spremanjaPoObjavi == null ? '–' : P.broj(c.spremanjaPoObjavi, 1), 'zadnjih 5 objava · najbolji signal da se netko vraća'],
         pratKpi
-      ];
+      ].filter(Boolean);
     } else {
       kpi = [
         ['Zadnjih 5 objava', n(c.prosjekZadnjih5), c.promjena5 == null ? 'prosjek pregleda · usporedba kad bude 10 objava s brojkama' : postotak(c.promjena5, 'naspram prethodnih 5')],

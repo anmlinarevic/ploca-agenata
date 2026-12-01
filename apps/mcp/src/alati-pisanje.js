@@ -3,9 +3,9 @@
  * - svaka promjena ide u istom D1 batchu kao i red u audit_log;
  * - NEMA alata za odobravanje/odbijanje odluka, pisanje u `tjedni` ni brisanje: to radi samo čovjek. */
 
-export const AGENTI = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'materijal'];
+export const AGENTI = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'materijal'];
 // Agenti koje izvršitelj zna pokrenuti (isti popis kao packages/agenti/index.js, bez koordinatora).
-export const IZVRSNI = ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi'];
+export const IZVRSNI = ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar'];
 const MAX_ODLUKA_TJEDNO = 3;
 const MAX_ZADATAKA_DNEVNO = 12; // zadaci koje koordinator sam pokreće: strop protiv petlje koja troši novac
 // Tko smije mijenjati koji registar (čitati smiju svi s alatom dohvati_registar)

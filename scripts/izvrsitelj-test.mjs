@@ -55,13 +55,13 @@ if (faza === 'faza1') {
   ok(povrat.role === 'user' && povrat.content.length === 3 && povrat.content.every((c) => c.type === 'tool_result'), 'svi rezultati alata vraćeni u jednoj poruci');
   ok(povrat.content[2].is_error === true, 'nepostojeći alat vraća is_error, ne ruši pokretanje');
 
-  // 3. tjedni pregled: lanac konkurencija -> koordinator
+  // 3. tjedni pregled: lanac konkurencija -> analiticar -> koordinator
   const prije = s.pokretanja.length;
   const pr = await zovi('POST', '/api/pregled', {});
   ok(pr.status === 200, 'tjedni pregled se stavlja u red');
-  const lanac = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_tjedni'); return novi.length >= 2 && novi.every(zavrseno) ? novi : null; });
-  ok(lanac && lanac.length === 2 && lanac.every((p) => p.status === 'uspjeh'), 'lanac: oba agenta uspješna');
-  ok(lanac && lanac.some((p) => p.agent === 'koordinator'), 'koordinator se pokreće nakon konkurencije');
+  const lanac = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_tjedni'); return novi.length >= 3 && novi.every(zavrseno) ? novi : null; });
+  ok(lanac && lanac.length === 3 && lanac.every((p) => p.status === 'uspjeh'), 'lanac: sva tri agenta uspješna');
+  ok(lanac && JSON.stringify(lanac.map((p) => p.agent).sort()) === JSON.stringify(['analiticar', 'konkurencija', 'koordinator']), 'tjedni lanac: konkurencija, Analitičar mreža, koordinator');
   s = await stanje();
   ok(s.izvjestaji.some((x) => x.naslov === 'Tjedni pregled (test)' && x.agent === 'koordinator'), 'sažetak koordinatora spremljen');
   const iz = (await zovi('GET', '/api/izvjestaj/' + s.izvjestaji.find((x) => x.agent === 'koordinator').id)).d;

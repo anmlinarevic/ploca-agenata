@@ -24,7 +24,8 @@ export function laznaMeta() {
       const s = igS || fbS; if (!s) return greska(400, 100, 'nepoznat objekt');
       if (fbS && auth !== `Bearer ${fbS.token}`) return greska(400, 190, '(#190) This method must be called with a Page Access Token');
       stanje.dnevnihZahtjeva = (stanje.dnevnihZahtjeva || 0) + 1;
-      if (stanje.bezViewsDnevno && metrike[0] === 'views') return greska(400, 100, '(#100) The metric views does not support period day');
+      // Kao prava Meta: views Instagram računa postoji samo kao zbroj razdoblja (metric_type=total_value), nikad kao dnevni niz.
+      if (igS && metrike[0] === 'views') return greska(400, 100, '(#100) The following metrics (views) should be specified with parameter metric_type=total_value');
       const od = Math.floor(+u.searchParams.get('since') / 86400), doD = Math.floor(+u.searchParams.get('until') / 86400);
       const values = [];
       for (let dn = od; dn < doD; dn++) values.push({ value: vrijednostDana(metrike[0], dn, s.skala), end_time: `${new Date((dn + 1) * 86400000).toISOString().slice(0, 10)}T08:00:00+0000` });
@@ -38,6 +39,13 @@ export function laznaMeta() {
     }
     const ig = Object.values(stranice).find((s) => put.startsWith(`${s.igId}/`));
     if (ig) {
+      if (put.endsWith('/insights') && u.searchParams.get('metric_type') === 'total_value' && +u.searchParams.get('until') - +u.searchParams.get('since') <= 90000) {
+        // Zbroj jednog Metinog dana (od pacifičke ponoći): ista vrijednost kao dan u dnevnom nizu.
+        stanje.poDanu = (stanje.poDanu || 0) + 1;
+        if (stanje.bezViewsDnevno && metrike.includes('views')) return greska(400, 100, '(#100) The metric views is not available for this account');
+        const dn = Math.floor(+u.searchParams.get('since') / 86400);
+        return odg(200, { data: metrike.map((m) => ({ name: m, period: 'day', total_value: { value: vrijednostDana(m, dn, ig.skala) } })) });
+      }
       if (put.endsWith('/insights')) { const v = { reach: 1000 * ig.skala, views: 2000 * ig.skala, total_interactions: 50, saves: 5, shares: 2 };
         return odg(200, { data: metrike.map((m) => ({ name: m, period: 'day', total_value: { value: v[m] ?? 0 } })) }); }
       if (put.endsWith('/media')) return odg(200, { data: [0, 1, 2].map((i) => ({ id: `${ig.igId}${i}`, caption: `Objava ${ig.igIme} ${i}`, media_type: i === 0 ? 'VIDEO' : 'IMAGE', media_product_type: i === 0 ? 'REELS' : 'FEED', timestamp: kad(3 + i * 10), permalink: `https://instagram.com/p/${ig.igId}${i}`, like_count: 10, comments_count: 1 })) });

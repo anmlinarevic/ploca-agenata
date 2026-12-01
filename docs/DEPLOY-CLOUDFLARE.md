@@ -138,7 +138,7 @@ npx wrangler d1 execute ploca --remote --config apps/mcp/wrangler.jsonc --file=t
 cd C:\Users\AnteMlinarevic\ploca-agenata
 $env:TOKEN_PEPPER = Read-Host "Zalijepi TOKEN_PEPPER"
 $tok = @{}
-foreach ($a in 'koordinator','konkurencija','seo','ai','sadrzaj','lokalno') {
+foreach ($a in 'koordinator','konkurencija','seo','ai','sadrzaj','lokalno','analiticar') {
   $izlaz = node scripts/novi-token.mjs piccolini $a zadano "tenants/piccolini/token-izvrsitelj-$a.sql"
   $tok[$a] = [regex]::Match(($izlaz -join "`n"), 'pl_\S+').Value
   npx wrangler d1 execute ploca --remote --config apps/mcp/wrangler.jsonc --file="tenants/piccolini/token-izvrsitelj-$a.sql"
@@ -149,6 +149,10 @@ Remove-Item Env:TOKEN_PEPPER
 ```
 
 Agent `oglasi` nema token jer je Faza 3 (ožujak 2027.); do tada ga ne uključuj u lanac. Tada ga dodaš u petlju i u `LANCI.mjesecni`.
+
+**Analitičar mreža (prosinac 2026.)** je u tjednom lancu (konkurencija, Analitičar mreža, koordinator). Lanac staje na agentu bez
+tokena, pa token za `analiticar` mora biti u `AGENT_TOKENS` prije deploya izvršitelja: pokreni petlju iznad (ona izdaje nove tokene
+za sve agente i zamjenjuje cijeli secret; stari tokeni ostaju valjani dok ih ne opozoveš).
 
 **Deploy:**
 ```

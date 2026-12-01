@@ -30,9 +30,13 @@ ok(s.ok, `prvi krug uspio${s.ok ? '' : ` (${s.greska})`}`);
 let rac = await popisRacuna(E.DB, 't1');
 const ig = rac.find((x) => x.mreza === 'instagram'), fb = rac.find((x) => x.mreza === 'facebook');
 const brojDana = (id, mjera) => db.prepare(`SELECT COUNT(*) AS n, MIN(datum) AS od, MAX(datum) AS do FROM brojke_dan WHERE racun_id = ? AND mjera = ?`).get(id, mjera);
-let c = brojDana(ig.id, 'pregledi');
-ok(c.n === 90 && c.do === '2026-11-24' && c.od === dod('2026-11-24', -89), `Instagram: 90 dana pregleda (${c.od} do ${c.do})`);
-ok(brojDana(ig.id, 'doseg').n === 90 && brojDana(fb.id, 'pregledi').n === 90 && brojDana(fb.id, 'doseg').n === 90, 'doseg i Facebook isto po 90 dana');
+let c = brojDana(ig.id, 'doseg');
+ok(c.n === 90 && c.do === '2026-11-24' && c.od === dod('2026-11-24', -89), `Instagram: 90 dana dosega iz dnevnog niza (${c.od} do ${c.do})`);
+ok(brojDana(fb.id, 'pregledi').n === 90 && brojDana(fb.id, 'doseg').n === 90, 'Facebook: pregledi i doseg po 90 dana (zahtjevi dan po dan ne jedu povijest nizova)');
+// Instagram pregledi: Meta ih daje samo kao zbroj razdoblja, pa dan po dan, od najnovijeg dana unatrag.
+c = brojDana(ig.id, 'pregledi');
+ok(c.n > 3 && c.do === '2026-11-24' && c.od === dod('2026-11-24', -(c.n - 1)), `Instagram pregledi: ${c.n} najnovijih dana bez rupa (${c.od} do ${c.do})`);
+ok(m.stanje.poDanu === c.n, `jedan zahtjev po danu (${m.stanje.poDanu})`);
 const tocan = db.prepare(`SELECT vrijednost FROM brojke_dan WHERE racun_id = ? AND mjera = 'pregledi' AND datum = '2026-11-20'`).get(ig.id).vrijednost;
 ok(tocan === vrijednostDana('views', dan('2026-11-20'), 1), 'dan je pravilno pripisan (end_time minus dan), vrijednost točno za 20. 11.');
 const red = db.prepare(`SELECT povijest_dnevno_od AS o, dnevno_greska AS g FROM racuni WHERE id = ?`).get(ig.id);
@@ -40,12 +44,19 @@ ok(red.o === '2026-08-27' && red.g === null, `kursor povijesti: ${red.o}`);
 
 // ---- ostali krugovi dovlače povijest do godine dana ----
 for (let i = 0; i < 5; i++) await sync();   // 90 dana u prvom krugu + po 60 u svakom idućem: za godinu treba šest krugova (oko 1,5 dana uz osvježavanje svakih 6 sati)
+c = brojDana(ig.id, 'doseg');
+ok(c.n === 365 && c.od === dod(danas, -365), `nakon nekoliko krugova: 365 dana dosega (${c.od} do ${c.do})`);
+let krugova = 6;
+while (brojDana(ig.id, 'pregledi').n < 365 && krugova < 80) { await sync(); krugova++; }
 c = brojDana(ig.id, 'pregledi');
-ok(c.n === 365 && c.od === dod(danas, -365), `nakon nekoliko krugova: 365 dana (${c.od} do ${c.do})`);
+ok(c.n === 365 && c.od === dod(danas, -365) && krugova <= 40, `Instagram pregledi dan po dan: godina dana nakon ${krugova} krugova (uz jednu stranicu)`);
 ok(db.prepare(`SELECT povijest_dnevno_od AS o FROM racuni WHERE id = ?`).get(ig.id).o === dod(danas, -365), 'kursor je na početku godine');
 const prije = m.stanje.dnevnihZahtjeva;
 await sync();
-ok(m.stanje.dnevnihZahtjeva - prije === 4, `kad je povijest gotova, krug traži samo zadnjih 30 dana (${m.stanje.dnevnihZahtjeva - prije} zahtjeva za 2 računa × 2 metrike)`);
+ok(m.stanje.dnevnihZahtjeva - prije === 3, `kad je povijest gotova, krug traži samo zadnjih 30 dana (${m.stanje.dnevnihZahtjeva - prije} zahtjeva: Instagram doseg, Facebook pregledi i doseg)`);
+const poDanuPrije = m.stanje.poDanu;
+await sync();
+ok(m.stanje.poDanu - poDanuPrije === 3, `kad su pregledi popunjeni, krug osvježava samo zadnja 3 dana (${m.stanje.poDanu - poDanuPrije})`);
 ok(brojDana(ig.id, 'pregledi').n === 365, 'ponovni krug ne duplicira dane');
 
 // ---- pregled po razdoblju ----
@@ -80,7 +91,8 @@ const ig2 = (await popisRacuna(E2.DB, 't1')).find((x) => x.mreza === 'instagram'
 ok(s.ok && s.upozorenja.some((u) => /Dnevne brojke \(instagram\)/.test(u) && /views/.test(u)), 'krug uspijeva, upozorenje kaže da Meta ne daje dnevne preglede');
 const red2 = db2.prepare(`SELECT dnevno_greska AS g FROM racuni WHERE id = ?`).get(ig2.id);
 ok(/views/.test(red2.g), 'račun pamti zašto nema dnevnih pregleda');
-ok(db2.prepare(`SELECT COUNT(*) AS n FROM brojke_dan WHERE racun_id = ? AND mjera = 'doseg'`).get(ig2.id).n === 30 && db2.prepare(`SELECT COUNT(*) AS n FROM brojke_dan WHERE racun_id = ? AND mjera = 'pregledi'`).get(ig2.id).n === 0, 'doseg se učitava (30 dana), a pregledi ne; starije se ne traži uzalud');
+ok(db2.prepare(`SELECT COUNT(*) AS n FROM brojke_dan WHERE racun_id = ? AND mjera = 'doseg'`).get(ig2.id).n === 90 && db2.prepare(`SELECT COUNT(*) AS n FROM brojke_dan WHERE racun_id = ? AND mjera = 'pregledi'`).get(ig2.id).n === 0, 'doseg se učitava (90 dana), a pregledi ne');
+ok(m2.stanje.poDanu === 1, `nakon odbijenog dana ostali se ne traže uzalud (${m2.stanje.poDanu} zahtjev)`);
 const p2 = await pregledMreza(E2, 't1', sada, { dana: '28' });
 const pi2 = p2.racuni.find((x) => x.id === ig2.id).razdoblje;
 ok(pi2.pregledi.vrijednost === null && pi2.doseg.vrijednost !== null && /views/.test(pi2.dnevnoGreska), 'ekran dobiva doseg, a za preglede razlog zašto ih nema');

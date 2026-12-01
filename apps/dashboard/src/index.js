@@ -14,7 +14,7 @@ const greska = (poruka, status = 400) => json({ greska: poruka }, status);
 const sada = () => new Date().toISOString();
 const novi = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const parse = (s) => { try { return s == null ? null : JSON.parse(s); } catch { return null; } };
-const AGENTI = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'materijal', 'claude'];
+const AGENTI = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'materijal', 'claude'];
 // Diktiranje (Workers AI, oko 0,0005 USD po minuti zvuka). WAV 16 kHz mono je 32 kB u sekundi; 2 minute u base64 su oko 5,1 MB.
 const DIKTAT_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const DIKTAT_MAX_ZNAKOVA = 5_400_000;

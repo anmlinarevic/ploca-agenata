@@ -3,6 +3,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { mcpKlijent } from './mcp.js';
 import { cijene, dodaj, prazanZbroj, usd } from './trosak.js';
+import { ZAJEDNICKO } from '../../../packages/agenti/index.js';
 
 const PREAMBULA = `Radiš kao agent unutar ploče agenata. Nemaš pristup datotekama ni repozitoriju: sve čitaš i pišeš alatima ploče
 (popis alata imaš uz ovaj zahtjev), a web samo čitaš (pretraga i dohvat stranica, ako su ti dani).
@@ -35,7 +36,8 @@ export async function pokreniAgenta({ env, definicija, token, zadatak, poruke: p
   if (web === true || web === 'pretraga') alati.push({ type: 'web_search_20260209', name: 'web_search', max_uses: 15 });
   if (web === true || web === 'dohvat') alati.push({ type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 20 });
 
-  const system = `${PREAMBULA}\n\n${definicija.prompt}\n\nDanas je ${danas}. Klijent: ${nazivZakupca}.`;
+  // Stalni dio (preambula, zajedničko, upute agenta) ide prvi da se sprema u cache; datum je na kraju.
+  const system = `${PREAMBULA}\n\n${ZAJEDNICKO}\n\n${definicija.prompt}\n\nDanas je ${danas}. Klijent: ${nazivZakupca}.`;
   const poruke = pocetne?.length ? [...pocetne] : [{ role: 'user', content: zadatak }];
   // Ako model odbije zahtjev, API ga sam ponovi na rezervnom modelu (server-side fallback). FALLBACKS=ne isključuje.
   const rezerva = env.FALLBACKS === 'ne' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };
