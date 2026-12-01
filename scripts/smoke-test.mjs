@@ -35,7 +35,14 @@ ok((await poziv('dohvati_napredak')).podaci[0].stavke.length === 10, 'napredak')
 ok((await poziv('obrisi_sve')).greska?.includes('Nepoznat'), 'nepoznat alat se odbija');
 
 // --- odluke ---
-ok((await poziv('dodaj_odluku', { naslov: 'T', razlog: 'r', prijedlog: 'p' })).greska?.includes('najviše 3'), 'koordinator je već na ograničenju (4 odluke od 20. 11.)');
+// Ograničenje je 3 odluke u zadnjih 7 dana po agentu. Izvoz ima odluke koordinatora od 20. 11., pa ovisno o današnjem datumu
+// koordinator još smije dodati koju: dodaje dok ga ograničenje ne zaustavi (najviše 4 pokušaja).
+let ogranicenje = null, dodano = 0;
+for (let i = 0; i < 4 && !ogranicenje; i++) {
+  const r = await poziv('dodaj_odluku', { naslov: `Koordinator ${i}`, razlog: 'r', prijedlog: 'p' });
+  if (r.greska) ogranicenje = r.greska; else dodano++;
+}
+ok(ogranicenje?.includes('najviše 3') && dodano <= 3, `koordinator staje na ograničenju od 3 odluke tjedno (dodao ${dodano})`);
 const o = (await poziv('dodaj_odluku', { naslov: 'Test', razlog: 'r', prijedlog: 'p' }, TOKEN_KONK)).podaci;
 ok(o?.status === 'ceka', 'dodaj_odluku → ceka');
 ok((await poziv('azuriraj_odluku_izvrsenje', { id: o.id, status: 'gotovo', rezultat: 'x' })).greska?.includes('nije odobrena'),
