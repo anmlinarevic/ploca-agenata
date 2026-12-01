@@ -99,7 +99,7 @@
       koraci = ['Ploča spremi stranicu i pročita je pri idućem osvježavanju (do 6 sati) ili klikom na „Osvježi”.', 'Ako stranica ima povezan Instagram, doda se i na tab Instagram.'];
     } else if (m === 'instagram') {
       uvod = 'Instagram račun čita se preko Facebook stranice na koju je povezan, i mora biti poslovni ili kreatorski.';
-      polje = '<div class="polje"><label for="d-id">ID Facebook stranice na koju je povezan Instagram</label><input id="d-id" type="text" inputmode="numeric" autocomplete="off" placeholder="npr. 104233998765432"><span class="sitno">Korisničko ime Instagram računa ploča pronađe sama pri prvom osvježavanju.</span></div>';
+      polje = '<div class="polje"><label for="d-id">ID povezane Facebook stranice</label><input id="d-id" type="text" inputmode="numeric" autocomplete="off" placeholder="npr. 104233998765432"><span class="sitno">Korisničko ime Instagram računa ploča pronađe sama pri prvom osvježavanju.</span></div>';
       gumb = 'Dodaj Instagram račun';
       koraci = ['Upišete ID stranice.', 'Uz Instagram se dodaje i Facebook stranica, ako je već niste dodali.', 'Pri prvom osvježavanju ploča pronađe Instagram i upiše njegovo korisničko ime.'];
     } else {
@@ -111,7 +111,7 @@
     return '<form class="kartica dodaj" id="forma-dodaj" novalidate><div><h2 style="font-size:20px">Novi ' + ime + ' račun</h2><p class="sitno" style="margin:4px 0 0">' + uvod + '</p></div>' +
       '<div class="mreza-polja">' + polje + (m === 'tiktok' ? '' : '<div class="polje"><label for="d-naziv">Naziv na ploči (nije obavezno)</label><input id="d-naziv" type="text" maxlength="60" autocomplete="off" placeholder="npr. ' + (m === 'facebook' ? 'Piccolini Šivanje' : '@piccolini.sivanje') + '"></div>') +
       '<div class="polje"><label for="d-usluga">Za koji posao je račun</label><select id="d-usluga"><option value="banneri">Banneri i šivanje</option><option value="igraonica">Igraonica</option><option value="oboje">Oboje</option></select></div></div>' +
-      '<div><span class="sitno" style="font-weight:600;color:var(--ink-mid)">Što se događa kad kliknete</span><ol class="koraci" style="margin-top:6px">' + koraci.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>' +
+      '<div><span class="sitno" style="font-weight:600;color:var(--ink-mid)">Što se događa kad kliknete</span><ol class="koraci-dodavanja" style="margin-top:6px">' + koraci.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>' +
       '<div class="akcije-racuna"><button class="btn glavni" type="submit">' + gumb + '</button><button class="btn" type="button" data-dodaj-odustani="1">Odustani</button></div><p class="poruka greska" id="d-gr" aria-live="polite" style="margin:0"></p></form>';
   }
 
