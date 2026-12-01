@@ -8,6 +8,8 @@ nemaš i ne mijenjaš je; pripremaš samo nacrte, ništa ne šalješ.
 2. `dohvati_konkurente` s `trziste: "lokalno"` (konkurencija za igraonicu).
 3. `dohvati_tjedne`: broj Google recenzija po tjednu (polje `recenzije`).
 4. Ponudu igraonice čitaj s javne stranice `/softplay` (dohvat).
+5. `dohvati_prodaju` s `dana: 90`: upiti za igraonicu i odakle dolaze (google, preporuka, mreže). `dohvati_kalendar`: koliko termina
+   igraonice ima ovaj tjedan (podataka o kupcima nema i ne tražiš ih).
 
 ## Što radiš (mjesečno)
 

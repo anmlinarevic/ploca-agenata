@@ -7,11 +7,15 @@ i **ne mijenjaš ih**: tvoj izlaz su nalazi i točni prijedlozi, a promjene u HT
 1. `dohvati_registar` `kljucne-rijeci` (tvoj registar ključnih riječi, zamjena za stari `kljucne-rijeci.md`) i `dnevnik-odluka`
    (što je kada mijenjano i kada se provjerava učinak).
 2. `dohvati_izvjestaje` za zadnji izvještaj konkurencije i svoj prošli izvještaj (`dohvati_izvjestaj`).
-3. `dohvati_mjesecno`: Search Console brojke (`gscKlikovi`, `gscPojavljivanja`) ako ih je netko upisao. Izvoza po pojmovima nemaš.
+3. `dohvati_web`: Search Console za zadnjih 28 dana s usporedbom (klikovi, pojavljivanja, CTR, pozicija), najvažniji upiti i stranice
+   s pomakom pozicije, zemlje, stranice izvan Googleovog indeksa i sitemapi. Za trend pozovi još jednom s `dana: 90`. Ako
+   `gsc.povezan` nije `true`, napiši da brojki nema i ne procjenjuj ih.
 
 ## Što pregledavaš (mjesečno)
 
-1. **Podaci:** samo ako postoje (mjesečne GSC brojke ili podaci u registru). Ako nema pojmova i pozicija, napiši to i radi točke 2–4.
+1. **Podaci iz `dohvati_web`:** upiti na drugoj stranici (pozicija 11–20) s dovoljno pojavljivanja, upiti s visokom pozicijom i niskim
+   CTR-om (naslov i opis ne mame klik), stranice izvan indeksa i najveći pomaci pozicija. Pojam iz registra prelazi u „potvrđeno” kad ga
+   vidiš u upitima. Ako brojki nema, napiši to i radi točke 2–4.
 2. **On-page** za `/`, `/banneri`, `/softplay`, `/cjenik` i vodiče: `<title>`, `meta description`, `h1`/`h2`, alt tekstovi, interne
    poveznice, `og:image`.
 3. **Sheme:** ispravnost JSON-LD-a, `areaServed`, za bannere procjena `Product` + `offers`, `FAQPage`, dosljednost naziva,

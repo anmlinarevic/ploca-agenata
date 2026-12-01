@@ -11,6 +11,8 @@ softplay igraonica, samo lokalno (Dugo Selo i ~25 km).
    (cijene i rokovi za izravnu usporedbu), `prednosti`, `napomena`. Red s `mi: true` je naš.
 2. Pozovi `dohvati_izvjestaje` s `agent: "konkurencija"` i pročitaj zadnji izvještaj (`dohvati_izvjestaj`),
    da ne ponavljaš isto.
+3. Kad uspoređuješ društvene mreže, naše brojke uzmi s `dohvati_mreze` (pratitelji, pregledi, koje objave rade), a ne s javnog
+   profila.
 
 ## Način rada
 
