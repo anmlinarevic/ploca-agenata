@@ -151,8 +151,14 @@ Remove-Item Env:TOKEN_PEPPER
 Agent `oglasi` nema token jer je Faza 3 (ožujak 2027.); do tada ga ne uključuj u lanac. Tada ga dodaš u petlju i u `LANCI.mjesecni`.
 
 **Analitičar mreža (prosinac 2026.)** je u tjednom lancu (konkurencija, Analitičar mreža, koordinator). Lanac staje na agentu bez
-tokena, pa token za `analiticar` mora biti u `AGENT_TOKENS` prije deploya izvršitelja: pokreni petlju iznad (ona izdaje nove tokene
-za sve agente i zamjenjuje cijeli secret; stari tokeni ostaju valjani dok ih ne opozoveš).
+tokena, pa token za `analiticar` mora biti u `AGENT_TOKENS` prije deploya izvršitelja. Najlakše skriptom koja izda nove tokene za
+sve agente izvršitelja, svaki provjeri na produkcijskom MCP-u i tek tada zamijeni cijeli secret (tokeni se ne ispisuju; uz pogrešan
+papar ne mijenja ništa). `--proba` izda, provjeri i obriše tokene bez diranja secreta. Stari tokeni ostaju valjani dok ih ne opozoveš.
+
+```
+$env:TOKEN_PEPPER = Read-Host "TOKEN_PEPPER"; node scripts/tokeni-izvrsitelja.mjs piccolini; Remove-Item Env:TOKEN_PEPPER
+npx wrangler deploy --config apps/izvrsitelj/wrangler.jsonc
+```
 
 **Deploy:**
 ```
