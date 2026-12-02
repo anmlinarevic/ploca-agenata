@@ -18,8 +18,7 @@ const NAJVISE_PROZORA_POVIJESTI = 2;      // koliko starijih komada po krugu (os
 // Instagram preglede računa (views) Meta ne daje kao dnevni niz, nego samo kao zbroj za razdoblje (metric_type=total_value).
 // Zato se traže dan po dan: zadnja 3 dana svaki krug (Meta kasni do 48 sati), a povijest od najnovijeg dana koji fali unatrag.
 const PREGLEDI_SVJEZI_DANA = 3;
-const PREGLEDI_POVIJEST_PO_KRUGU = 10;
-const REZERVA_ZA_STRANICE = 6;            // povijest ne troši zadnje zahtjeve kruga: ostaju za iduću stranicu
+const PREGLEDI_POVIJEST_PO_KRUGU = 10;    // po računu; ide tek kad su sve stranice obrađene, s ostatkom zahtjeva
 export const SATI = [8, 11, 14, 17, 20, 22];
 export const DANI = ['ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota', 'nedjelja'];
 
@@ -98,13 +97,33 @@ export async function sinkronizirajMetu(env, tenant, { fetchFn = fetch, sada = (
   const stranice = [...new Set(racuni.map((r) => r.stranica_id))];
   const k = klijent(env, fetchFn), sad = sada();
   const zbroj = { objava: 0, uvida: 0, upozorenja: [], greske: [] };
+  const poDanu = [];
+  let fatalno = false;
   for (const [i, stranica] of stranice.entries()) {
     if (!k.ima(3)) { zbroj.upozorenja.push(`${stranice.length - i} stranica čeka idući krug (ograničenje broja zahtjeva po pozivu).`); break; }
     const r = await sinkronizirajStranicu(env, tenant, stranica, racuni.filter((x) => x.stranica_id === stranica), k, sad);
     zbroj.objava += r.objava; zbroj.uvida += r.uvida;
     zbroj.upozorenja.push(...r.upozorenja);
+    poDanu.push(...r.poDanu);
     if (r.greska) zbroj.greske.push(r.greska);
-    if (r.fatalno) break;
+    if (r.fatalno) { fatalno = true; break; }
+  }
+  // Metrike dan po dan (Instagram pregledi) s onim što je ostalo od kruga: prvo svježi dani svih računa, pa povijest.
+  if (!fatalno && poDanu.length) {
+    const db = env.DB, danas = datumZg(sad);
+    const izvrsi = async (naredbe) => { for (let i = 0; i < naredbe.length; i += 90) await db.batch(naredbe.slice(i, i + 90)); };
+    const odbijeno = new Set();   // račun i metrika koje Meta ne daje: povijest se za njih ne traži uzalud
+    try {
+      for (const povijest of [false, true])
+        for (const dr of poDanu) for (const [metrika, mjera] of dr.poDanu) {
+          const kljuc = `${dr.racun.id}:${metrika}`;
+          if (odbijeno.has(kljuc)) continue;
+          if (!(await povuciPoDanu({ db, k, tenant, dr, metrika, mjera, danas, upozorenja: zbroj.upozorenja, izvrsi, povijest }))) odbijeno.add(kljuc);
+        }
+    } catch (e) {
+      if (!(e instanceof GreskaMete)) console.error('meta po danu', e);
+      zbroj.upozorenja.push(`Dnevni pregledi: ${e instanceof GreskaMete ? e.message : 'veza s Metom nije uspjela'}`.slice(0, 220));
+    }
   }
   return { ok: !zbroj.greske.length, greska: zbroj.greske[0] || null, objava: zbroj.objava, uvida: zbroj.uvida, upozorenja: zbroj.upozorenja, zahtjeva: k.iskoristeno() };
 }
@@ -117,6 +136,7 @@ async function sinkronizirajStranicu(env, tenant, stranica, racuniStranice, k, s
   const upozorenja = [];
   const upozori = (gdje, odg) => { if (odg?.meka) upozorenja.push(`${gdje}: ${odg.meka}`); };
   let greska = null, fatalno = false, ig = null, igIme = null, stranicaIme = null, objava = 0, uvida = 0;
+  const poDanu = [];
 
   const pratitelji = (racun, n) => (racun == null || n == null) ? null : db.prepare(`INSERT INTO brojke_dan (tenant_id, racun_id, datum, mjera, vrijednost) VALUES (?, ?, ?, 'pratitelji', ?)
     ON CONFLICT (tenant_id, racun_id, datum, mjera) DO UPDATE SET vrijednost = excluded.vrijednost`).bind(tenant, racun, danas, n);
@@ -247,9 +267,9 @@ async function sinkronizirajStranicu(env, tenant, stranica, racuniStranice, k, s
       uvida++;
     }
 
-    // 7) metrike koje Meta daje samo kao zbroj razdoblja (Instagram pregledi računa), dan po dan. Idu zadnje: uvidi objava i dnevni
-    //    nizovi su važniji, a ovo troši samo ono što ostane od kruga.
-    for (const dr of dnevni) for (const [metrika, mjera] of dr.poDanu || []) await povuciPoDanu({ db, k, tenant, dr, metrika, mjera, danas, upozorenja, izvrsi });
+    // 7) metrike koje Meta daje samo kao zbroj razdoblja (Instagram pregledi računa) vraćaju se pozivatelju: traže se dan po dan
+    //    tek kad su sve stranice obrađene, da ne pojedu zahtjeve iduće stranice.
+    poDanu.push(...dnevni.filter((dr) => dr.poDanu));
   } catch (e) {
     if (!(e instanceof GreskaMete)) console.error('meta', e);
     greska = e instanceof GreskaMete ? e.message : 'Veza s Metom nije uspjela. Pokušat će ponovno u idućem krugu.';
@@ -265,7 +285,7 @@ async function sinkronizirajStranicu(env, tenant, stranica, racuniStranice, k, s
     fbRacun && stanje(fbRacun, stranicaIme, stranica),
     igRacun && stanje(igRacun, igIme ? `@${igIme}` : null, ig),
   ].filter(Boolean));
-  return { objava, uvida, upozorenja, greska, fatalno };
+  return { objava, uvida, upozorenja, greska, fatalno, poDanu };
 }
 
 /** Dan na koji se odnosi Metin dnevni uvid: end_time je kraj dana (sljedeće jutro po UTC-u), pa je dan 24 sata prije. */
@@ -326,21 +346,25 @@ export function ponocMete(iso) {
 }
 
 /** Metrika koju Meta daje samo kao zbroj razdoblja (Instagram views): jedan zahtjev po danu. Dan se sprema pod isti datum kao dnevni
- *  niz dosega (Metin dan od ponoći do ponoći po pacifičkom vremenu). Zadnja 3 dana se osvježavaju svaki krug; povijest do godine dana
- *  puni se od najnovijeg dana koji fali, koliko dopuste zahtjevi, uz rezervu za uvide objava. */
-async function povuciPoDanu({ db, k, tenant, dr, metrika, mjera, danas, upozorenja, izvrsi }) {
+ *  niz dosega (Metin dan od ponoći do ponoći po pacifičkom vremenu). `povijest: false` osvježava zadnja 3 dana (Meta kasni do 48 sati);
+ *  `povijest: true` puni do godine dana unatrag, od najnovijeg dana koji fali, koliko zahtjeva ostane.
+ *  Meta uključuje oba kraja razdoblja, a dnevni podatak nosi vrijeme kraja dana: s `since` točno u ponoć zbroj bi obuhvatio i
+ *  prethodni dan (u produkciji su vrijednosti pratile doseg prethodnog i tog dana). Zato `since` počinje sekundu iza ponoći. */
+async function povuciPoDanu({ db, k, tenant, dr, metrika, mjera, danas, upozorenja, izvrsi, povijest }) {
   const dodaj = (iso, d) => { const x = new Date(`${iso}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
   const zadnjiDan = dodaj(danas, -1), cilj = dodaj(danas, -POVIJEST_DANA);
-  const ima = new Set((await db.prepare(`SELECT datum FROM brojke_dan WHERE tenant_id = ? AND racun_id = ? AND mjera = ? AND datum >= ?`)
-    .bind(tenant, dr.racun.id, mjera, cilj).all()).results.map((x) => x.datum));
   const dani = [];
-  for (let i = 0; i < PREGLEDI_SVJEZI_DANA; i++) dani.push(dodaj(zadnjiDan, -i));
-  for (let d = dodaj(zadnjiDan, -PREGLEDI_SVJEZI_DANA), n = 0; d >= cilj && n < PREGLEDI_POVIJEST_PO_KRUGU; d = dodaj(d, -1)) if (!ima.has(d)) { dani.push(d); n++; }
+  if (!povijest) for (let i = 0; i < PREGLEDI_SVJEZI_DANA; i++) dani.push(dodaj(zadnjiDan, -i));
+  else {
+    const ima = new Set((await db.prepare(`SELECT datum FROM brojke_dan WHERE tenant_id = ? AND racun_id = ? AND mjera = ? AND datum >= ?`)
+      .bind(tenant, dr.racun.id, mjera, cilj).all()).results.map((x) => x.datum));
+    for (let d = dodaj(zadnjiDan, -PREGLEDI_SVJEZI_DANA), n = 0; d >= cilj && n < PREGLEDI_POVIJEST_PO_KRUGU; d = dodaj(d, -1)) if (!ima.has(d)) { dani.push(d); n++; }
+  }
   const redovi = [];
   let greska = null;
-  for (const [i, dan] of dani.entries()) {
-    if (!k.ima(1 + (i < PREGLEDI_SVJEZI_DANA ? 0 : REZERVA_ZA_STRANICE))) break;   // svježi dani uvijek, povijest samo uz rezervu
-    const odg = await k.get(dr.put, { metric: metrika, period: 'day', metric_type: 'total_value', since: ponocMete(dan), until: ponocMete(dodaj(dan, 1)) }, dr.token);
+  for (const dan of dani) {
+    if (!k.ima(1)) break;
+    const odg = await k.get(dr.put, { metric: metrika, period: 'day', metric_type: 'total_value', since: ponocMete(dan) + 1, until: ponocMete(dodaj(dan, 1)) }, dr.token);
     if (odg == null) break;
     if (odg.meka) { greska = `${metrika}: ${odg.meka}`; break; }    // Meta ne daje: ne trošimo zahtjeve na ostale dane
     const v = vrijednost(poImenu(odg)[metrika]);
@@ -351,7 +375,9 @@ async function povuciPoDanu({ db, k, tenant, dr, metrika, mjera, danas, upozoren
   if (greska) {
     upozorenja.push(`Dnevne brojke (${dr.kanal}): Meta ne daje ${mjera} po danu za ovaj račun (${greska}).`.slice(0, 220));
     await db.prepare(`UPDATE racuni SET dnevno_greska = ? WHERE tenant_id = ? AND id = ?`).bind(greska.slice(0, 200), tenant, dr.racun.id).run();
+    return false;
   }
+  return true;
 }
 
 // ---------- izračun za ekran (bez mreže, testira se zasebno) ----------
