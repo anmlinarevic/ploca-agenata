@@ -1,5 +1,12 @@
 // Lažna Meta (Graph API) za testove bez wranglera: dvije Facebook stranice (555111, 556222) s Instagram računima 777 i 778.
-// Dnevni uvidi (period=day) vraćaju niz po danu; end_time je kraj dana (sljedeće jutro u 08:00 UTC), kao u pravoj Meti.
+// Dnevni uvidi (period=day) vraćaju niz po danu; end_time je kraj dana (pacifička ponoć: sljedeće jutro u 07:00 ili 08:00 UTC),
+// kao u pravoj Meti. Zbroj razdoblja (metric_type=total_value) uključuje oba kraja: zbraja svaki dan čiji je end_time u [since, until].
+import { ponocMete } from '../packages/poslovanje/meta.js';
+
+const isoDana = (dn) => new Date(dn * 86400000).toISOString().slice(0, 10);
+/** Kraj dana `dn` (broj dana od 1970.) u Unix sekundama: pacifička ponoć sljedećeg dana. */
+const krajDana = (dn) => ponocMete(isoDana(dn + 1));
+
 /** Vrijednost dnevne metrike za dan (broj dana od 1970.), da test zna što očekuje. Dan ide s mjerom i skalom računa. */
 export const vrijednostDana = (metrika, dan, skala = 1) => ({ reach: 100, views: 300, page_total_media_view_unique: 50, page_media_view: 150 }[metrika] ?? 1) * skala + (dan % 5);
 
@@ -28,7 +35,7 @@ export function laznaMeta() {
       if (igS && metrike[0] === 'views') return greska(400, 100, '(#100) The following metrics (views) should be specified with parameter metric_type=total_value');
       const od = Math.floor(+u.searchParams.get('since') / 86400), doD = Math.floor(+u.searchParams.get('until') / 86400);
       const values = [];
-      for (let dn = od; dn < doD; dn++) values.push({ value: vrijednostDana(metrike[0], dn, s.skala), end_time: `${new Date((dn + 1) * 86400000).toISOString().slice(0, 10)}T08:00:00+0000` });
+      for (let dn = od; dn < doD; dn++) values.push({ value: vrijednostDana(metrike[0], dn, s.skala), end_time: new Date(krajDana(dn) * 1000).toISOString().replace('.000Z', '+0000') });
       return odg(200, { data: [{ name: metrike[0], period: 'day', values }] });
     }
     const str = stranice[put] || Object.values(stranice).find((s) => put.startsWith(`${Object.keys(stranice).find((k) => stranice[k] === s)}/`));
@@ -40,11 +47,12 @@ export function laznaMeta() {
     const ig = Object.values(stranice).find((s) => put.startsWith(`${s.igId}/`));
     if (ig) {
       if (put.endsWith('/insights') && u.searchParams.get('metric_type') === 'total_value' && +u.searchParams.get('until') - +u.searchParams.get('since') <= 90000) {
-        // Zbroj jednog Metinog dana (od pacifičke ponoći): ista vrijednost kao dan u dnevnom nizu.
+        // Zbroj svih dana čiji je kraj (end_time) u [since, until], oba kraja uključena, kao u pravoj Meti.
         stanje.poDanu = (stanje.poDanu || 0) + 1;
         if (stanje.bezViewsDnevno && metrike.includes('views')) return greska(400, 100, '(#100) The metric views is not available for this account');
-        const dn = Math.floor(+u.searchParams.get('since') / 86400);
-        return odg(200, { data: metrike.map((m) => ({ name: m, period: 'day', total_value: { value: vrijednostDana(m, dn, ig.skala) } })) });
+        const since = +u.searchParams.get('since'), until = +u.searchParams.get('until');
+        const dani = []; for (let dn = Math.floor(since / 86400) - 2; dn <= Math.floor(until / 86400) + 1; dn++) if (krajDana(dn) >= since && krajDana(dn) <= until) dani.push(dn);
+        return odg(200, { data: metrike.map((m) => ({ name: m, period: 'day', total_value: { value: dani.reduce((a, dn) => a + vrijednostDana(m, dn, ig.skala), 0) } })) });
       }
       if (put.endsWith('/insights')) { const v = { reach: 1000 * ig.skala, views: 2000 * ig.skala, total_interactions: 50, saves: 5, shares: 2 };
         return odg(200, { data: metrike.map((m) => ({ name: m, period: 'day', total_value: { value: v[m] ?? 0 } })) }); }

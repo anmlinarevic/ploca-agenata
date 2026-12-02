@@ -96,4 +96,17 @@ ok(m2.stanje.poDanu === 1, `nakon odbijenog dana ostali se ne traže uzalud (${m
 const p2 = await pregledMreza(E2, 't1', sada, { dana: '28' });
 const pi2 = p2.racuni.find((x) => x.id === ig2.id).razdoblje;
 ok(pi2.pregledi.vrijednost === null && pi2.doseg.vrijednost !== null && /views/.test(pi2.dnevnoGreska), 'ekran dobiva doseg, a za preglede razlog zašto ih nema');
+
+// ---- dvije stranice u jednom krugu: pregledi dan po dan ne smiju ostaviti drugu stranicu bez zahtjeva ----
+const db3 = nova(); const m3 = laznaMeta();
+const E3 = { DB: d1(db3), META_TOKEN: 't', META_ZAKUPAC: 't1', META_STRANICA: '555111' };
+await sinkronizirajMetu(E3, 't1', { fetchFn: m3.fetchFn, sada: () => sada });   // prijelaz sa stare postavke: prva stranica
+await dodajRacun(E3.DB, 't1', { mreza: 'instagram', id_stranice: '556222', naziv: '@piccolini.sivanje', usluga: 'banneri' });
+s = await sinkronizirajMetu(E3, 't1', { fetchFn: m3.fetchFn, sada: () => sada });
+const igs = (await popisRacuna(E3.DB, 't1')).filter((x) => x.mreza === 'instagram');
+const svjezi = (id) => db3.prepare(`SELECT COUNT(*) AS n FROM brojke_dan WHERE racun_id = ? AND mjera = 'pregledi' AND datum >= ?`).get(id, dod('2026-11-24', -2)).n;
+ok(igs.length === 2 && igs.every((x) => svjezi(x.id) === 3), `oba Instagram računa dobiju svježa 3 dana pregleda u istom krugu (${igs.map((x) => `${x.naziv}: ${svjezi(x.id)}`).join(', ')})`);
+ok(igs.every((x) => db3.prepare(`SELECT COUNT(*) AS n FROM brojke_dan WHERE racun_id = ? AND mjera = 'doseg'`).get(x.id).n >= 30), 'oba računa imaju i dnevni doseg');
+const sv = igs.find((x) => x.naziv === '@piccolini.sivanje');
+ok(db3.prepare(`SELECT vrijednost FROM brojke_dan WHERE racun_id = ? AND mjera = 'pregledi' AND datum = '2026-11-24'`).get(sv.id)?.vrijednost === vrijednostDana('views', dan('2026-11-24'), 2), 'vrijednost dana je samo taj dan (Meta uključuje oba kraja razdoblja)');
 console.log(pali ? `\n${pali} provjera nije prošlo` : '\nSve provjere su prošle');
