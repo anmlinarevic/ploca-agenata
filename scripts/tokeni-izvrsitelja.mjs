@@ -62,7 +62,29 @@ if (proba) {
 }
 const mapa = Object.fromEntries(novi.map((n) => [n.agent, n.token]));
 if (Object.keys(mapa).length !== agenti.length || !mapa.koordinator) { console.error('Interna greška: nepotpuna mapa tokena. AGENT_TOKENS nije mijenjan.'); process.exit(1); }
-const s = spawnSync('npx wrangler secret put AGENT_TOKENS --config apps/izvrsitelj/wrangler.jsonc',
-  { input: JSON.stringify({ [zakupac]: mapa }), shell: true, encoding: 'utf8' });
-if (s.status !== 0) { console.error('Secret AGENT_TOKENS nije postavljen:', (s.stderr || s.stdout || '').slice(-300)); process.exit(1); }
-console.log(`AGENT_TOKENS postavljen za ${agenti.length} agenata (${agenti.join(', ')}).`);
+// Secret ide kroz novu verziju izvršitelja (`versions secret put` radi i kad deployana verzija nije najnovija, npr. nakon
+// rollbacka), a onda se deploya točno ta verzija. Kod izvršitelja se ne mijenja: nova verzija nosi kod najnovije verzije.
+const KONF = '--config apps/izvrsitelj/wrangler.jsonc';
+const wr = (args, input) => spawnSync(`npx wrangler ${args} ${KONF}`, { input, shell: true, encoding: 'utf8' });
+const najnovija = () => {
+  const r = wr('versions list --json');
+  try { return JSON.parse(r.stdout).sort((a, b) => a.number - b.number).at(-1)?.id ?? null; } catch { return null; }
+};
+const ponisti = (poruka, izlaz) => {
+  d1(novi.map((n) => `DELETE FROM agent_tokeni WHERE id = '${n.id}';`).join('\n'));
+  console.error(`${poruka}${izlaz ? `\n${String(izlaz).slice(-400)}` : ''}\nUpisani tokeni su obrisani; AGENT_TOKENS nije mijenjan.`);
+  process.exit(1);
+};
+const prije = najnovija();
+if (!prije) ponisti('Ne mogu pročitati verzije izvršitelja (wrangler versions list).');
+const s = wr('versions secret put AGENT_TOKENS --message "Novi tokeni agenata"', JSON.stringify({ [zakupac]: mapa }));
+if (s.status !== 0) ponisti('Secret AGENT_TOKENS nije postavljen:', s.stderr || s.stdout);
+const nova = najnovija();
+if (!nova || nova === prije) ponisti('Wrangler nije napravio novu verziju sa secretom.', s.stderr || s.stdout);
+const dep = wr(`versions deploy ${nova}@100% --message "Novi tokeni agenata" --yes`);
+if (dep.status !== 0) {
+  // Tokeni su ispravni i spremljeni u verziji; samo deploy nije prošao, pa redove ne brišemo.
+  console.error(`Verzija ${nova} s novim tokenima postoji, ali deploy nije prošao. Pokreni: npx wrangler versions deploy ${nova}@100% ${KONF}\n${(dep.stderr || dep.stdout || '').slice(-400)}`);
+  process.exit(1);
+}
+console.log(`AGENT_TOKENS postavljen za ${agenti.length} agenata (${agenti.join(', ')}); deployana verzija izvršitelja ${nova}.`);
