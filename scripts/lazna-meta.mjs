@@ -16,7 +16,8 @@ export function laznaMeta() {
     555111: { ime: 'Piccolini Play', fol: 842, igId: '777', igIme: 'piccoliniplay', igFol: 1284, token: 'str-555', skala: 1 },
     556222: { ime: 'Piccolini Šivanje', fol: 310, igId: '778', igIme: 'piccolini.sivanje', igFol: 1912, token: 'str-556', skala: 2 },
   };
-  const stanje = { istekao: false, nepostojeca: new Set(), bezViewsDnevno: false, zahtjeva: 0 };
+  // bezDozvole: id-jevi stranica koje nisu dodijeljene korisniku sustava (Meta za njih i njihov Instagram vraća #10).
+  const stanje = { istekao: false, nepostojeca: new Set(), bezViewsDnevno: false, bezDozvole: new Set(), zahtjeva: 0 };
   const kad = (dana) => new Date(Date.now() - dana * 86400000).toISOString().replace('.000Z', '+0000');
   const odg = (status, tijelo) => ({ ok: status < 400, status, json: async () => tijelo });
   const greska = (status, code, message) => odg(status, { error: { message, code } });
@@ -25,6 +26,9 @@ export function laznaMeta() {
     const u = new URL(url), put = u.pathname.replace(/^\/v25\.0\//, ''), auth = opts.headers?.authorization;
     const metrike = (u.searchParams.get('metric') || '').split(',').filter(Boolean);
     if (stanje.istekao) return greska(400, 190, 'Error validating access token: Session has expired.');
+    const objekt = put.split('/')[0].split('_')[0];
+    if ([...stanje.bezDozvole].some((id) => objekt === id || objekt === stranice[id]?.igId || objekt.startsWith(stranice[id]?.igId ?? '-')))
+      return greska(400, 10, '(#10) Application does not have permission for this action');
     // Dnevni uvidi (period=day bez metric_type): niz po danu, end_time je kraj dana.
     if (u.searchParams.get('period') === 'day' && !u.searchParams.get('metric_type') && /\/insights$/.test(put)) {
       const id = put.split('/')[0], igS = Object.values(stranice).find((s) => s.igId === id), fbS = stranice[id];

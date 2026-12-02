@@ -48,7 +48,8 @@ function vrijednost(x, zadnja = true) {
 }
 const poImenu = (odg) => Object.fromEntries((odg?.data || []).map((x) => [x.name, x]));
 
-/** `fatalno`: problem je zajednički za sve stranice (token, dozvole, ograničenje brzine, Metina greška), pa se krug prekida. */
+/** `fatalno`: problem je zajednički za sve stranice (istekao token, ograničenje brzine, Metina greška), pa se krug prekida.
+ *  Greška dozvole nije fatalna: Meta je daje po stranici, pa ostale stranice nastavljaju. */
 class GreskaMete extends Error { constructor(poruka, fatalno = false) { super(poruka); this.fatalno = fatalno; } }
 
 function klijent(env, fetchFn) {
@@ -69,7 +70,12 @@ function klijent(env, fetchFn) {
     // Isti kod 190 Meta šalje i kad treba stranični token; to nije istekao token.
     if (kod === 190 && /page access token/i.test(e.message || '')) return { meka: 'Meta traži stranični token za ovaj podatak.' };
     if (kod === 190 || odg.status === 401) throw new GreskaMete(`Meta ne prihvaća token (istekao ili opozvan)${e.message ? `: ${String(e.message).slice(0, 120).replace(/\.+$/, '')}` : ''}. Napravi novi i upiši ga: npx wrangler secret put META_TOKEN`, true);
-    if (kod === 10 || (kod >= 200 && kod < 300) || odg.status === 403) throw new GreskaMete('Tokenu nedostaje dozvola za čitanje uvida (instagram_basic, instagram_manage_insights, pages_read_engagement, read_insights).', true);
+    // Dozvola se u Meti daje po stranici (imovina dodijeljena korisniku sustava), pa greška dozvole ostaje na toj stranici, a ostale
+    // stranice se osvježavaju dalje. Metina poruka ide uz grešku jer kaže što točno fali.
+    if (kod === 10 || (kod >= 200 && kod < 300) || odg.status === 403) {
+      const meta = e.message ? ` Meta: ${String(e.message).slice(0, 160).replace(/\.+$/, '')}.` : '';
+      throw new GreskaMete(`Token ne može čitati ovu stranicu: u Meta Business Suiteu dodijeli stranicu i njezin Instagram korisniku sustava čiji je token na ploči (pravo na uvide), ili tokenu nedostaje dozvola (instagram_basic, instagram_manage_insights, pages_read_engagement, read_insights).${meta}`);
+    }
     if ([4, 17, 32, 613].includes(kod) || odg.status === 429) throw new GreskaMete('Meta je privremeno ograničila broj zahtjeva. Nastavlja se u idućem krugu.', true);
     if (kod === 803 || (kod === 100 && /node|exist|unknown path/i.test(e.message || '') && /^\d+$/.test(put)))
       throw new GreskaMete('Meta ne nalazi tu Facebook stranicu. Provjeri ID stranice računa i je li stranica dodijeljena korisniku sustava.');

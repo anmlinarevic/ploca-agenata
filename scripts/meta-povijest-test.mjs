@@ -109,4 +109,16 @@ ok(igs.length === 2 && igs.every((x) => svjezi(x.id) === 3), `oba Instagram rač
 ok(igs.every((x) => db3.prepare(`SELECT COUNT(*) AS n FROM brojke_dan WHERE racun_id = ? AND mjera = 'doseg'`).get(x.id).n >= 30), 'oba računa imaju i dnevni doseg');
 const sv = igs.find((x) => x.naziv === '@piccolini.sivanje');
 ok(db3.prepare(`SELECT vrijednost FROM brojke_dan WHERE racun_id = ? AND mjera = 'pregledi' AND datum = '2026-11-24'`).get(sv.id)?.vrijednost === vrijednostDana('views', dan('2026-11-24'), 2), 'vrijednost dana je samo taj dan (Meta uključuje oba kraja razdoblja)');
+
+// ---- stranica bez dozvole (nije dodijeljena korisniku sustava): greška ostaje na njoj, ostale stranice se osvježavaju ----
+m3.stanje.bezDozvole.add('556222');
+const kasnije = new Date(sada.getTime() + 6 * 3600000);
+db3.prepare(`UPDATE racuni SET zadnje = '2000-01-01T00:00:00Z' WHERE stranica_id = '556222'`).run();   // ta stranica ide prva u krugu
+s = await sinkronizirajMetu(E3, 't1', { fetchFn: m3.fetchFn, sada: () => kasnije });
+const posle = await popisRacuna(E3.DB, 't1');
+const bez = posle.filter((x) => x.stranicaId === '556222'), sa = posle.filter((x) => x.stranicaId === '555111');
+ok(bez.length === 2 && sa.length === 2, `obje stranice imaju Facebook i Instagram račun (${bez.length} + ${sa.length})`);
+ok(!s.ok && /dodijeli stranicu/.test(s.greska) && /Meta: \(#10\)/.test(s.greska), `greška kaže što napraviti i Metinu poruku (${s.greska.slice(0, 60)}…)`);
+ok(bez.every((x) => x.status === 'greska'), 'stranica bez dozvole i njezin Instagram imaju grešku');
+ok(sa.every((x) => x.status === 'spojeno' && x.zadnje === kasnije.toISOString()), 'druga stranica se u istom krugu osvježila (greška dozvole ne prekida krug)');
 console.log(pali ? `\n${pali} provjera nije prošlo` : '\nSve provjere su prošle');
