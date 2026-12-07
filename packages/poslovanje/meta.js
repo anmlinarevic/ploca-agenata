@@ -48,8 +48,12 @@ function vrijednost(x, zadnja = true) {
 }
 const poImenu = (odg) => Object.fromEntries((odg?.data || []).map((x) => [x.name, x]));
 
-/** `fatalno`: problem je zajednički za sve stranice (token, dozvole, ograničenje brzine, Metina greška), pa se krug prekida. */
-class GreskaMete extends Error { constructor(poruka, fatalno = false) { super(poruka); this.fatalno = fatalno; } }
+/** `fatalno`: problem je zajednički za sve stranice (istekao token, ograničenje brzine, Metina greška), pa se krug prekida.
+ *  Greška dozvole nije fatalna: Meta je daje po stranici, pa ostale stranice nastavljaju. */
+class GreskaMete extends Error { constructor(poruka, fatalno = false, dozvola = false) { super(poruka); this.fatalno = fatalno; this.dozvola = dozvola; } }
+
+/** Dozvole koje ploča treba (business_management samo za izradu tokena, Meta ga ne traži za čitanje). */
+const DOZVOLE = ['pages_show_list', 'pages_read_engagement', 'read_insights', 'instagram_basic', 'instagram_manage_insights'];
 
 function klijent(env, fetchFn) {
   const osnova = `${(env.META_URL || OSNOVA).replace(/\/$/, '')}/${env.META_VERZIJA || VERZIJA}`;
@@ -69,7 +73,15 @@ function klijent(env, fetchFn) {
     // Isti kod 190 Meta šalje i kad treba stranični token; to nije istekao token.
     if (kod === 190 && /page access token/i.test(e.message || '')) return { meka: 'Meta traži stranični token za ovaj podatak.' };
     if (kod === 190 || odg.status === 401) throw new GreskaMete(`Meta ne prihvaća token (istekao ili opozvan)${e.message ? `: ${String(e.message).slice(0, 120).replace(/\.+$/, '')}` : ''}. Napravi novi i upiši ga: npx wrangler secret put META_TOKEN`, true);
-    if (kod === 10 || (kod >= 200 && kod < 300) || odg.status === 403) throw new GreskaMete('Tokenu nedostaje dozvola za čitanje uvida (instagram_basic, instagram_manage_insights, pages_read_engagement, read_insights).', true);
+    // Dozvola se u Meti daje po stranici (imovina dodijeljena korisniku sustava), pa greška dozvole ostaje na toj stranici, a ostale
+    // stranice se osvježavaju dalje. Metina poruka ide uz grešku jer kaže što točno fali.
+    if (kod === 10 || (kod >= 200 && kod < 300) || odg.status === 403) {
+      // U zapisnik Workera ide Metin opis greške (bez tokena i bez upita), da se vidi i kad poruka na ploči bude skraćena.
+      console.error('meta dozvola', JSON.stringify({ put, status: odg.status, kod, podkod: e.error_subcode ?? null, vrsta: e.type ?? null, poruka: e.message ?? null, naslov: e.error_user_title ?? null, opis: e.error_user_msg ?? null, trag: e.fbtrace_id ?? null }));
+      const oznaka = `#${Number.isFinite(kod) ? kod : odg.status}${e.error_subcode ? `/${e.error_subcode}` : ''}`;
+      const tekst = [e.message, e.error_user_msg].filter(Boolean).map((x) => String(x).replace(/\.+$/, '')).join('. ');
+      throw new GreskaMete(`Token ne može čitati ovu stranicu. Meta (${oznaka}): ${(tekst || 'bez opisa').slice(0, 220)}.`, false, true);
+    }
     if ([4, 17, 32, 613].includes(kod) || odg.status === 429) throw new GreskaMete('Meta je privremeno ograničila broj zahtjeva. Nastavlja se u idućem krugu.', true);
     if (kod === 803 || (kod === 100 && /node|exist|unknown path/i.test(e.message || '') && /^\d+$/.test(put)))
       throw new GreskaMete('Meta ne nalazi tu Facebook stranicu. Provjeri ID stranice računa i je li stranica dodijeljena korisniku sustava.');
@@ -77,6 +89,42 @@ function klijent(env, fetchFn) {
     return { meka: String(e.message || `greška ${odg.status}`).slice(0, 200) };
   };
   return { get, iskoristeno: () => zahtjeva, ima: (n = 1) => zahtjeva + n <= NAJVISE_ZAHTJEVA };
+}
+
+/** Što META_TOKEN vidi: korisnik sustava, odobrene dozvole i stranice koje su mu dodijeljene. Zove se samo nakon greške dozvole,
+ *  najviše jednom po krugu (3 zahtjeva). Polja stranica su izričito navedena, pa Meta ne vraća stranične tokene. */
+async function opisTokena(k) {
+  const probaj = async (put, upit) => {
+    try { const d = await k.get(put, upit); return d == null ? { greska: 'u ovom krugu nema više zahtjeva' } : d.meka ? { greska: d.meka } : d; }
+    catch (e) { return { greska: e instanceof GreskaMete ? e.message.replace(/^Token ne može čitati ovu stranicu\. /, '') : 'veza s Metom nije uspjela' }; }
+  };
+  const ja = await probaj('me', { fields: 'id,name' });
+  if (ja.greska) return { greska: ja.greska };
+  const doz = await probaj('me/permissions');
+  const str = await probaj('me/accounts', { fields: 'id,name,tasks', limit: 100 });
+  const odobreno = doz.greska ? null : new Set((doz.data || []).filter((x) => x.status === 'granted').map((x) => x.permission));
+  return {
+    korisnik: ja.name || ja.id || null,
+    nedostaje: odobreno ? DOZVOLE.filter((x) => !odobreno.has(x)) : null,
+    stranice: str.greska ? null : (str.data || []).map((x) => ({ id: String(x.id), ime: x.name || String(x.id), zadaci: Array.isArray(x.tasks) ? x.tasks : null })),
+  };
+}
+
+/** Uz grešku dozvole: što točno fali za ovu stranicu i gdje se to popravlja, prema onome što token vidi. */
+export function savjetZaStranicu(o, stranica) {
+  if (!o) return '';
+  if (o.greska) return `Provjera tokena nije uspjela: ${o.greska}`;
+  const tko = o.korisnik ? `korisnik sustava „${o.korisnik}”` : 'korisnik sustava';
+  const dijelovi = [];
+  if (o.nedostaje?.length) dijelovi.push(`Tokenu nedostaju dozvole: ${o.nedostaje.join(', ')}. Napravi novi token (${tko}) s tim dozvolama i upiši ga: npx wrangler secret put META_TOKEN.`);
+  if (o.stranice) {
+    const ova = o.stranice.find((x) => x.id === String(stranica));
+    if (!o.stranice.length) dijelovi.push(`Token (${tko}) ne vidi nijednu stranicu. U Postavkama tvrtke → Korisnici sustava dodijeli mu stranicu i njezin Instagram, s pravom na uvide.`);
+    else if (!ova) dijelovi.push(`Token (${tko}) vidi samo: ${o.stranice.map((x) => x.ime).join(', ')}. Ovu stranicu i njezin Instagram dodijeli tom korisniku sustava (Postavke tvrtke → Korisnici sustava → Dodijeli imovinu), s pravom na uvide.`);
+    else if (ova.zadaci && !ova.zadaci.includes('ANALYZE')) dijelovi.push(`Stranica je dodijeljena (${tko}), ali bez prava na uvide (ima: ${ova.zadaci.join(', ') || 'ništa'}). U dodjeli imovine uključi uvide.`);
+    else if (!o.nedostaje?.length) dijelovi.push(`Stranica je dodijeljena (${tko}) i dozvole postoje. Provjeri je li tom korisniku sustava dodijeljen i Instagram račun stranice te aplikacija kojom je token napravljen.`);
+  }
+  return dijelovi.join(' ');
 }
 
 /** Jedan krug: svaka dodana Facebook stranica i njezin Instagram račun, zbrojevi za 28 dana, nove objave i uvidi objava.
@@ -96,12 +144,14 @@ export async function sinkronizirajMetu(env, tenant, { fetchFn = fetch, sada = (
   if (!racuni.length) return { ok: false, greska: 'Nema dodanih Facebook ni Instagram računa. Dodaj račun na stranici Mreže.' };
   const stranice = [...new Set(racuni.map((r) => r.stranica_id))];
   const k = klijent(env, fetchFn), sad = sada();
+  let opis = null;
+  const opisJednom = () => (opis ||= opisTokena(k));   // tek kad neka stranica dobije grešku dozvole, jednom po krugu
   const zbroj = { objava: 0, uvida: 0, upozorenja: [], greske: [] };
   const poDanu = [];
   let fatalno = false;
   for (const [i, stranica] of stranice.entries()) {
     if (!k.ima(3)) { zbroj.upozorenja.push(`${stranice.length - i} stranica čeka idući krug (ograničenje broja zahtjeva po pozivu).`); break; }
-    const r = await sinkronizirajStranicu(env, tenant, stranica, racuni.filter((x) => x.stranica_id === stranica), k, sad);
+    const r = await sinkronizirajStranicu(env, tenant, stranica, racuni.filter((x) => x.stranica_id === stranica), k, sad, opisJednom);
     zbroj.objava += r.objava; zbroj.uvida += r.uvida;
     zbroj.upozorenja.push(...r.upozorenja);
     poDanu.push(...r.poDanu);
@@ -129,7 +179,7 @@ export async function sinkronizirajMetu(env, tenant, { fetchFn = fetch, sada = (
 }
 
 /** Jedna Facebook stranica s povezanim Instagramom. Ne baca: greška se zapisuje na račune stranice i vraća. */
-async function sinkronizirajStranicu(env, tenant, stranica, racuniStranice, k, sad) {
+async function sinkronizirajStranicu(env, tenant, stranica, racuniStranice, k, sad, opisJednom = null) {
   const db = env.DB, sadIso = sad.toISOString(), danas = datumZg(sad);
   const fbRacun = racuniStranice.find((r) => r.mreza === 'facebook') || null;
   let igRacun = racuniStranice.find((r) => r.mreza === 'instagram') || null;
@@ -274,6 +324,7 @@ async function sinkronizirajStranicu(env, tenant, stranica, racuniStranice, k, s
     if (!(e instanceof GreskaMete)) console.error('meta', e);
     greska = e instanceof GreskaMete ? e.message : 'Veza s Metom nije uspjela. Pokušat će ponovno u idućem krugu.';
     fatalno = !(e instanceof GreskaMete) || e.fatalno;
+    if (e instanceof GreskaMete && e.dozvola && opisJednom) greska = `${greska} ${savjetZaStranicu(await opisJednom(), stranica)}`.trim().slice(0, 900);
   }
 
   // Stanje svakog računa stranice. Naziv postavlja Meta samo ako ga nije upisao čovjek.
