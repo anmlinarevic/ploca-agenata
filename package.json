@@ -14,7 +14,8 @@
     "test:mreze": "node --no-warnings scripts/meta-povijest-test.mjs",
     "demo": "node scripts/demo.mjs",
     "test:alati": "node --no-warnings scripts/alati-poslovanje-test.mjs",
-    "test:upute": "node --no-warnings scripts/upute-test.mjs"
+    "test:upute": "node --no-warnings scripts/upute-test.mjs",
+    "test:tiktok": "node --no-warnings scripts/tiktok-test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"

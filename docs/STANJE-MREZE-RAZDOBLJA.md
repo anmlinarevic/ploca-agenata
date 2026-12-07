@@ -31,13 +31,13 @@ Dokument se dopunjuje kako posao napreduje; na dnu je popis onoga što fali.
 - Povijest **pratitelja** za dulja razdoblja: ne postoji (Instagram daje 30 dana); rast se broji od prvog osvježavanja.
 
 ### 3. Nije napravljeno
-- **TikTok brojke.** Računi se samo evidentiraju. Nedostaje uvoz CSV-a iz TikTok Studija (nepoznat točan format izvoza, pa ga nisam pogađao) i kasnije TikTok API (traži odobrenu aplikaciju). Dok toga nema, tab TikTok ne pokazuje brojke ni razdoblje.
+- ~~TikTok brojke~~: od 7. 12. 2026. TikTok se spaja prijavom preko TikTokovog MCP poslužitelja (samo čitanje), vidi `docs/TIKTOK-SPAJANJE.md`.
 - **Objave po računu za TikTok „Preuzmi video”/objavu** radi kao prije (ručno); nema veze s TikTok API-jem.
 - **Pregled (uprava)**: osim lijevka „Od mreža do novca” ostali dijelovi nemaju filter jer ne prikazuju povijest.
 - **Doseg u lijevku** na Pregledu pokazuje „–” dok dnevne brojke dosega ne pokriju cijelo razdoblje na svakom Meta računu (to se događa tek kad se povijest učita).
 - **Plan tjedna po računu**: ostao je zajednički za sve mreže (preporuka iz prijedloga); nije dijeljen po računima.
 - **Knjižnica**: „Napravi objavu” samo šalje poruku koordinatoru; ne stvara zadatak izravno. Nema filtra knjižnice po računu.
-- **Sinkronizacija TikTok računa**, **OAuth prijava** za TikTok i **uvoz povijesti iz Parre starije od onoga što je već u bazi** nisu rađeni.
+- **Uvoz povijesti iz Parre starije od onoga što je već u bazi** nisu rađeni.
 - Upiti (Prodaja) se i dalje upisuju ručno tjedno; za razdoblja kraća od 28 dana nema podataka (zato ih Prodaja i Pregled ne nude).
 - Search Console: popisi upita/stranica/zemalja za razdoblje traže Google pri otvaranju ekrana (do 7 zahtjeva), pa je prvi prikaz novog razdoblja sporiji; rezultat se 12 sati pamti.
 - Nijedan prikaz nije probno otvoren na mobitelu osim uobičajene provjere da nema vodoravnog skrolanja (390 px).

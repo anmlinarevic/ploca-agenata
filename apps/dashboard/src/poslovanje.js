@@ -8,6 +8,7 @@ import { narudzbaIzReda, ucitaj, pregled } from '../../../packages/poslovanje/ba
 import { parraPodesena, sinkronizirajParru } from '../../../packages/poslovanje/parra.js';
 import { metaPodesena, sinkronizirajMetu, pregledMreza } from '../../../packages/poslovanje/meta.js';
 import { popisRacuna, dodajRacun, ukloniRacun } from '../../../packages/poslovanje/racuni.js';
+import { GreskaTiktoka, zapocniPrijavu, zavrsiPrijavu, sinkronizirajTiktok, odspojiTiktok } from '../../../packages/poslovanje/tiktok.js';
 import { pregledFinancija } from '../../../packages/poslovanje/financije.js';
 import { pregledProdaje } from '../../../packages/poslovanje/prodaja.js';
 import { gscPodesen, sinkronizirajGsc, pregledWeba } from '../../../packages/poslovanje/gsc.js';
@@ -128,6 +129,42 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
     const r = await sinkronizirajMetu(env, tenant, { racunId: typeof body?.racun === 'string' ? body.racun : null });
     await env.DB.batch([audit(env, u, tenant, 'meta_osvjezi', 'meta_objave', body?.racun ?? null, null, { objava: r.objava, uvida: r.uvida, greska: r.greska })]);
     return r.ok ? json(r) : greska(r.greska, 502);
+  }
+
+  // ---- TikTok (samo čitanje, preko TikTokovog MCP poslužitelja): spajanje prijavom, povratak, ručno osvježavanje i odspajanje ----
+  if (m === 'POST' && putanja === '/api/tiktok/spoji') {
+    try {
+      const r = await zapocniPrijavu(env, tenant, { povratak: `${new URL(request.url).origin}/api/tiktok/povratak`, akter: u.id });
+      await env.DB.batch([audit(env, u, tenant, 'tiktok_spajanje', 'tiktok_veze', tenant, null, null)]);
+      return json(r);
+    } catch (e) {
+      return greska(e instanceof GreskaTiktoka ? e.message : 'Spajanje TikToka nije uspjelo.', e instanceof GreskaTiktoka ? 502 : 500);
+    }
+  }
+  if (m === 'GET' && putanja === '/api/tiktok/povratak') {
+    // Preglednik se ovdje vraća s TikTokove prijave; odgovor je preusmjeravanje natrag na Mreže, uz kratku poruku.
+    const q = new URL(request.url).searchParams;
+    const natrag = (stanje, poruka) => new Response(null, { status: 302, headers: { location: `/mreze.html?tiktok=${stanje}${poruka ? `&poruka=${encodeURIComponent(poruka.slice(0, 200))}` : ''}#tiktok`, 'cache-control': 'no-store' } });
+    let spojen;
+    try {
+      spojen = await zavrsiPrijavu(env, { stanje: q.get('state'), kod: q.get('code'), greskaTiktoka: q.get('error_description') || q.get('error'), akter: u.id,
+        smijeZakupca: (t) => u.uloga === 'savjetnik' || t === u.tenant_id });
+    } catch (e) {
+      return natrag('greska', e instanceof GreskaTiktoka ? e.message : 'Spajanje TikToka nije uspjelo.');
+    }
+    const s = await sinkronizirajTiktok(env, spojen.tenant);
+    await env.DB.batch([audit(env, u, spojen.tenant, 'tiktok_spojen', 'tiktok_veze', spojen.tenant, null, { dozvole: spojen.dozvole, objava: s.objava, greska: s.greska })]);
+    return s.ok ? natrag('spojeno') : natrag('greska', `TikTok je spojen, ali čitanje nije uspjelo: ${s.greska}`);
+  }
+  if (m === 'POST' && putanja === '/api/tiktok/osvjezi') {
+    const r = await sinkronizirajTiktok(env, tenant);
+    await env.DB.batch([audit(env, u, tenant, 'tiktok_osvjezi', 'tiktok_objave', null, null, { objava: r.objava, dana: r.dana, greska: r.greska })]);
+    return r.ok ? json(r) : greska(r.greska, 502);
+  }
+  if (m === 'POST' && putanja === '/api/tiktok/odspoji') {
+    const r = await odspojiTiktok(env, tenant);
+    await env.DB.batch([audit(env, u, tenant, 'tiktok_odspojen', 'tiktok_veze', tenant, null, { opozvano: r.opozvano })]);
+    return json(r);
   }
 
   // ---- Računi na mrežama: popis, dodavanje i uklanjanje (vlasnik ili savjetnik). Podaci uklonjenog računa ostaju u bazi. ----

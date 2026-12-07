@@ -95,6 +95,7 @@ pokreni(['wrangler', 'dev', '-c', 'apps/dashboard/wrangler.jsonc', '-c', 'apps/i
 let kod = 1;
 if ((await cekaj(M_URL + '/health')) && (await cekaj(P_URL + '/')) && (await cekaj('http://localhost:8790/zahtjevi'))) {
   kod = node('scripts/poslovanje-test.mjs')
+    || node('scripts/tiktok-test.mjs')
     || node('scripts/smoke-test.mjs', { URL: M_URL, TOKEN: tKoord, TOKEN_KONK: tKonk, TOKEN_SEO: tSeo })
     || node('scripts/dashboard-test.mjs', { URL: P_URL })
     || node('scripts/poslovanje-api-test.mjs', { URL: P_URL, MCP: M_URL, TOKEN: tKoord })
