@@ -67,6 +67,7 @@ export function zbrojIzvoda(redovi, lista, danas) {
     kategorije,
     stednjaUkupno: doKraja.reduce((s, x) => s + centi(x.stednja), 0) / 100,
     stanje: doKraja.length ? { mjesec: doKraja[doKraja.length - 1].mjesec, iznos: doKraja[doKraja.length - 1].stanjeKraj } : null,
+    prviMjesec: svi[0].mjesec,
     zadnjiMjesec: svi[svi.length - 1].mjesec,
     // Završeni mjeseci od prvog upisanog za koje izvod nije upisan.
     nedostaju: lista.filter((m) => m >= svi[0].mjesec && m < danas.slice(0, 7) && !upisani.has(m)),
