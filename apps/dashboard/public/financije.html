@@ -34,7 +34,7 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
       <div style="display:flex;flex-direction:column;gap:6px">
         <span class="nadnaslov">Odjel · <span id="zakupac">financije</span></span>
         <h1>Financije</h1>
-        <span class="sitno">Prihodi i uplate iz Parre, po mjesecu isporuke. Troškovi obrta stižu kad se spoje izvodi banke. Cijene se ovdje ne mijenjaju.</span>
+        <span class="sitno">Prihodi iz Parre po mjesecu isporuke, troškovi i stanje s izvoda žiro računa po datumu uplate. Cijene se ovdje ne mijenjaju.</span>
       </div>
     </div>
   </div>
@@ -61,11 +61,15 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
       <div id="naplata"></div>
     </section>
     <section class="kartica okvir" aria-labelledby="h-tr">
-      <div class="okvir-glava"><div><h2 id="h-tr">Troškovi</h2><span class="sitno">Za sad je poznat samo trošak agenata.</span></div><span class="chip pozor">izvodi nisu spojeni</span></div>
+      <div class="okvir-glava"><div><h2 id="h-tr">Trošak agenata</h2><span class="sitno">Claude API, u dolarima.</span></div></div>
       <div id="troskovi"></div>
-      <p class="napomena">Dobit i marža po usluzi računaju se kad se spoje izvodi žiro računa obrta (Google Drive ili mail). Do tada ploča ne pogađa troškove.</p>
     </section>
   </div>
+  <section class="kartica okvir" aria-labelledby="h-ziro">
+    <div class="okvir-glava"><div><h2 id="h-ziro">Žiro račun obrta</h2><span class="sitno">Svi upisani izvodi od otvaranja obrta, po datumu uplate, neovisno o razdoblju gore. Štednja (Genius) i privatne isplate nisu trošak.</span></div><span class="chip pozor" id="ziro-oznaka" hidden></span></div>
+    <div class="tablica-omot" id="ziro"></div>
+    <p class="napomena" id="ziro-napomena"></p>
+  </section>
 </main>
 
 <script src="zajednicko.js"></script>
@@ -80,6 +84,26 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
   function kpi(n, b, o, izvor, pozor) { return '<div class="kartica kpi' + (pozor ? ' pozor' : '') + '"><span class="naziv">' + n + '</span><span class="broj">' + b + '</span><span class="opis">' + o + '</span>' + (izvor ? '<span class="izvor">' + izvor + '</span>' : '') + '</div>'; }
   function mjesecHr(m) { return MJ[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '.'; }
   var poslovanje = null, brojac = 0;
+  var KAT = { materijal: 'materijal', dostava: 'dostava', pretplate: 'pretplate i alati', banka: 'bankovne naknade', drzava: 'davanja državi', ostalo: 'ostalo' };
+
+  function crtajZiro(f) {
+    var t = f.ziro, oznaka = $('#ziro-oznaka');
+    oznaka.hidden = true;
+    if (!t.spojeno) {
+      $('#ziro').innerHTML = '<p class="prazno">Nijedan izvod još nije upisan.</p>';
+      $('#ziro-napomena').textContent = 'Dok izvodi nisu upisani, ploča ne pogađa troškove.';
+      return;
+    }
+    if (t.nedostaju.length) { oznaka.hidden = false; oznaka.textContent = 'nedostaje: ' + t.nedostaju.map(mjesecHr).join(', '); }
+    var redovi = t.redovi;
+    var celije = function (x) { return '<td class="br">' + eur(x.uplate) + '</td><td class="br">' + eur(x.troskovi) + '</td><td class="br">' + eur(x.stednja) + '</td><td class="br">' + eur(x.privatno) + '</td>'; };
+    $('#ziro').innerHTML = '<table class="tablica"><thead><tr><th>Mjesec</th><th class="br">Uplate</th><th class="br">Troškovi</th><th class="br">Štednja</th><th class="br">Privatno</th><th class="br">Stanje na kraju</th></tr></thead><tbody>' +
+      redovi.map(function (m) { return '<tr><td>' + esc(mjesecHr(m.mjesec)) + '</td>' + celije(m) + '<td class="br">' + eur(m.stanjeKraj) + '</td></tr>'; }).join('') +
+      '<tr><td><b>Ukupno</b></td>' + celije(t).replace(/<td class="br">([^<]*)<\/td>/g, '<td class="br"><b>$1</b></td>') + '<td class="br"><b>' + (t.stanje ? eur(t.stanje.iznos) : '–') + '</b></td></tr></tbody></table>';
+    var kat = Object.keys(t.kategorije).map(function (k) { return (KAT[k] || k) + ' ' + eur(t.kategorije[k]); }).join(', ');
+    $('#ziro-napomena').textContent = 'Uplate minus troškovi: ' + eur(t.rezultat) + '.' + (kat ? ' Troškovi: ' + kat + '.' : '') + ' Štednja ukupno uplaćena: ' + eur(t.stednjaUkupno) + '. ' +
+      'Troškovi plaćeni s drugih računa ovdje nisu.';
+  }
 
   function crtaj(f, d) {
     var rz = f.razdoblje, pr = f.prethodno;
@@ -103,6 +127,8 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
       [['Šivanje', 'sivanje', zadnji.sivanje, ukS], ['Igraonica', 'igraonica', zadnji.igraonica, ukI]].map(function (u) {
         return '<tr><td><span class="chip ' + u[1] + '">' + u[0] + '</span></td><td class="br">' + eur(u[2]) + '</td><td class="br">' + eur(u[3]) + '</td><td class="br">' + ((ukS + ukI) ? Math.round(u[3] / (ukS + ukI) * 100) + ' %' : '–') + '</td></tr>';
       }).join('') + '</tbody></table>';
+
+    crtajZiro(f);
 
     var danas = d.danas;
     var lista = (d.ponude || []).filter(function (p) { var kraj = p.isporuka_do || p.isporuka_od; return kraj && kraj < danas && ['prihvacena', 'racun', 'djelomicno'].indexOf(p.stanje) >= 0; })

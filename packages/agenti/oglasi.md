@@ -5,8 +5,8 @@ i javnim informacijama. **Nikad ne pokrećeš, ne mijenjaš ni ne gasiš kampanj
 
 1. `dohvati_registar` `kljucne-rijeci` (uključujući negativne ključne riječi).
 2. `izvezi_ploca` i `dohvati_prodaju`: upiti po tjednu i izvoru („Kako ste saznali za nas?”), ponude i udio upita s ponudom.
-   `dohvati_mreze` (doseg i objave koje rade), `dohvati_web` (upiti s Googlea) i `dohvati_financije` (prihod po usluzi; troškovi obrta
-   još nisu spojeni, pa povrat ulaganja ne računaš).
+   `dohvati_mreze` (doseg i objave koje rade), `dohvati_web` (upiti s Googlea) i `dohvati_financije` (prihod po usluzi; troškovi s izvoda
+   nisu razdvojeni po usluzi, pa povrat ulaganja ne računaš).
 3. Zadnji izvještaj (`dohvati_izvjestaje` s `agent: "oglasi"`). Izvoza kampanja (Google Ads, Meta) nemaš: ako ih vlasnik nije upisao u ploču
    (kao zadatak s brojkama ili u registar), napiši da ih treba i ne izmišljaj trošak.
 

@@ -1351,7 +1351,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       prodaja: P ? (function () { var k = (P.ponude || []).filter(function (p) { return p.stanje === 'poslana'; }).length; return !k ? 'Nema poslanih ponuda koje čekaju odgovor.' : k === 1 ? '1 poslana ponuda čeka odgovor.' : k + (k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? ' poslane ponude čekaju odgovor.' : ' poslanih ponuda čeka odgovor.'); })() : 'Kalendar se ne može učitati.',
       proizvodnja: P ? (function () { var n = najmanjeTkanine(P); return !n.a ? 'Stanje tkanina još nije upisano.' : n.a.slova < 1 ? '„' + n.a.naziv + '” je potrošena: naruči je.' : '„' + n.a.naziv + '” je dovoljna za oko ' + n.a.slova + ' slova.'; })() : 'Skladište se ne može učitati.',
       mreze: M && M.meta.zadnje ? 'Instagram: doseg ' + tockeBr(M.kanali.instagram.doseg28) + ' u 28 dana' : 'Meta još nije spojena.',
-      financije: F ? 'Čeka uplatu ' + eur(F.cekaUplatu) + '. Troškovi stižu s izvodima banke.' : 'Parra se ne može učitati.',
+      financije: F ? 'Čeka uplatu ' + eur(F.cekaUplatu) + '.' + (F.troskovi.spojeno ? ' Na žiro računu ' + (F.troskovi.stanje ? eur(F.troskovi.stanje.iznos) : '–') + ' (izvod do ' + F.troskovi.zadnjiMjesec.slice(5) + '/' + F.troskovi.zadnjiMjesec.slice(0, 4) + ').' : ' Izvodi još nisu upisani.') : 'Parra se ne može učitati.',
       web: 'Prijedlozi izmjena stranice idu kao pull request.'
     };
     $('#u-odjeli').innerHTML = (window.PL ? window.PL.ODJELI : []).map(function (o) {
