@@ -39,11 +39,14 @@
     "CENA_PRETRAGA": "0.01",
     // Koordinator razgovara s vlasnikom i raspoređuje posao: jači model (cijene Opusa su u src/trosak.js).
     "MODEL_KOORDINATOR": "claude-opus-5-5",
-    "EFFORT_KOORDINATOR": "medium"
+    "EFFORT_KOORDINATOR": "medium",
+    // Zakupac čije izvode banke prima POST /izvod (docs/IZVODI-SPAJANJE.md).
+    "IZVOD_ZAKUPAC": "piccolini"
     // FALLBACKS: "ne" isključuje rezervni model kad glavni odbije zahtjev (zadano uključeno).
   }
   // Secreti (nisu u repozitoriju):
   //   ANTHROPIC_API_KEY   ključ s console.anthropic.com
   //   AGENT_TOKENS        JSON: {"piccolini": {"koordinator": "pl_...", "konkurencija": "pl_..."}}
   //   INTERNI_KLJUC       dugačak nasumičan niz; isti u dashboardu
+  //   IZVOD_KLJUC         dugačak nasumičan niz; isti u Google skripti za izvode
 }

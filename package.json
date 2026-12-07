@@ -16,7 +16,8 @@
     "test:alati": "node --no-warnings scripts/alati-poslovanje-test.mjs",
     "test:upute": "node --no-warnings scripts/upute-test.mjs",
     "test:tiktok": "node --no-warnings scripts/tiktok-test.mjs",
-    "test:izvodi": "node --no-warnings scripts/izvodi-test.mjs"
+    "test:izvodi": "node --no-warnings scripts/izvodi-test.mjs",
+    "test:izvod-citanje": "node --no-warnings scripts/izvod-citanje-test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"

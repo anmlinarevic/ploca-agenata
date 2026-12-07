@@ -44,7 +44,7 @@
     { id: 'upiti', kod: 'UP', naziv: 'Upiti', odjeli: ['prodaja'], vrsta: 'planiran', opis: 'Broji upite iz Gmaila i poruka. Kreće kad se spoji Gmail.' },
     { id: 'trendovi', kod: 'TR', naziv: 'Trendovi', odjeli: ['mreze'], vrsta: 'planiran', opis: 'Što raste kod sličnih računa.' },
     { id: 'kreator', kod: 'KS', naziv: 'Kreator objava', odjeli: ['mreze'], vrsta: 'planiran', opis: 'Claude u zakazanim sesijama izrađuje tjedni plan i objave za TikTok; ti ih odobravaš na stranici Objave.' },
-    { id: 'financije', kod: 'FI', naziv: 'Financije', odjeli: ['financije', 'uprava'], vrsta: 'planiran', opis: 'Troškovi s izvoda banke. Zbrojevi se za sada upisuju iz Claude Codea.' },
+    { id: 'financije', kod: 'FI', naziv: 'Financije', odjeli: ['financije', 'uprava'], vrsta: 'ai', bezUputa: true, opis: 'Čita izvod banke kad stigne mailom i upisuje mjesečne zbrojeve žiro računa.' },
     { id: 'web', kod: 'RS', naziv: 'Razvoj stranice', odjeli: ['web'], vrsta: 'planiran', opis: 'Prijedlozi izmjena stranice kao pull request.' }
   ];
   var AG = {}; AGENTI.forEach(function (a) { AG[a.id] = a; });

@@ -8,6 +8,7 @@
  * obavijest ide u razgovor, a odluka se zatvara. */
 import { AGENTI, LANCI } from '../../../packages/agenti/index.js';
 import { MAX_ZNAKOVA_ODGOVORA, pokreniAgenta, skrati } from './agent.js';
+import { primiIzvod } from './izvod.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 const sada = () => new Date().toISOString();
@@ -246,8 +247,9 @@ async function pokreniPregled(env, tenant, vrsta, izvor) {
 }
 
 export default {
-  // Samo dashboard (service binding) uz zajednički ključ.
+  // Samo dashboard (service binding) uz zajednički ključ; iznimka je /izvod, koji MCP prosljeđuje i ima vlastiti ključ.
   async fetch(request, env) {
+    if (new URL(request.url).pathname === '/izvod') return primiIzvod(request, env, { postavke, potroseno });
     if (!env.INTERNI_KLJUC || request.headers.get('x-interni-kljuc') !== env.INTERNI_KLJUC) return new Response('Zabranjeno', { status: 403 });
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
     const url = new URL(request.url);
