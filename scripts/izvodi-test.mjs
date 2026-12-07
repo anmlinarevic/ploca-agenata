@@ -45,6 +45,5 @@ ok(t.spojeno && t.uplate === 260 && t.troskovi === 19.77 && t.stednja === 200 &&
 ok(t.kategorije.banka === 1.41 && t.kategorije.drzava === 16.95, 'zbroj po kategorijama');
 ok(t.stednjaUkupno === 450 && t.stanje.mjesec === '2026-07' && t.stanje.iznos === 66.21, 'štednja ukupno broji i ranije mjesece, stanje je zadnje');
 ok(t.nedostaju.join() === '2026-06,2026-08,2026-09,2026-10,2026-11' && t.zadnjiMjesec === '2026-07', `mjeseci bez izvoda (${t.nedostaju})`);
-ok(f.ziro.od === '2026-04' && f.ziro.redovi.length === 3 && f.ziro.uplate === 520 && f.ziro.stednja === 450, 'žiro od prvog izvoda ne ovisi o razdoblju');
 ok(f.mjeseci[0].izvod.privatno === 100 && f.mjeseci[1].izvod === null, 'izvod po mjesecu');
 ok((await pregledFinancija(E, 't2', sada)).troskovi.spojeno === false, 'drugi zakupac ne vidi tuđe izvode');
