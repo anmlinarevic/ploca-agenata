@@ -11,7 +11,7 @@ Cloudflare i Claude API.
    `postavke_json.izvodi = {"ziro": "....", "tekuci": "....", "od": "GGGG-MM"}`.
 2. Napravi ključ (ostaje u međuspremniku):
    ```powershell
-   $b = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Fill($b); [Convert]::ToHexString($b) | Set-Clipboard
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') }) | Set-Clipboard
    ```
 3. Upiši ga na izvršitelja (naredba pita za vrijednost, zalijepi):
    ```powershell
@@ -23,6 +23,12 @@ Cloudflare i Claude API.
 6. Pokreni `proba` i odobri pristup. Google upozori da aplikacija nije provjerena: to je tvoja skripta. Dobiva pristup
    cijelom Gmailu tog računa, a kod šalje samo PDF-ove iz upita na vrhu skripte.
 7. Usporedi ispisane zbrojeve s izvodom. Ako se slažu, pokreni `postavi`.
+
+## Stavke troškova
+
+Uz zbrojeve se spremaju stavke troškova (datum, dobavljač, iznos, kategorija, usluga). Isplate s ostalih računa u PDF-u
+koje bi mogle biti trošak obrta postaju prijedlozi na stranici Financije: potvrdi ih ili odbij. Odbijenoj se brišu
+naziv, iznos i datum. Kratak opis djelatnosti za prepoznavanje: `postavke_json.izvodi.djelatnost`.
 
 ## Kad nešto ne valja
 

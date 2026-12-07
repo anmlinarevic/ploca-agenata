@@ -3,6 +3,7 @@
 import { ponudaIzReda } from './parra.js';
 import { datumZagreb } from './index.js';
 import { izvodIzReda, zbrojIzvoda } from './izvodi.js';
+import { pregledTroskova } from './troskovi.js';
 
 const PRIHOD = ['prihvacena', 'racun', 'djelomicno', 'placeno'];
 const MJ = ['sij', 'velj', 'ožu', 'tra', 'svi', 'lip', 'srp', 'kol', 'ruj', 'lis', 'stu', 'pro'];
@@ -86,16 +87,27 @@ function ziroOdPocetka(izvodi, danas) {
   return { ...zbrojIzvoda(redovi, popisMjeseci(od, razlikaMjeseci(od, danas.slice(0, 7)) + 1), danas), od, redovi };
 }
 
+/** Naplaćeno iz Parre po usluzi, za isporuke od prvog mjeseca s izvodom do tekućeg. */
+function naplacenoPoUsluzi(ponude, od, danas) {
+  const z = { sivanje: 0, igraonica: 0 };
+  for (const p of ponude) {
+    const m = (p.isporuka_od || '').slice(0, 7);
+    if (PRIHOD.includes(p.stanje) && od && m >= od && m <= danas.slice(0, 7)) z[p.usluga === 'igraonica' ? 'igraonica' : 'sivanje'] += p.placeno || 0;
+  }
+  return z;
+}
+
 /** Sve za zaslon Financije i brojke na Pregledu. `upit`: razdoblje (vidi razdobljeFinancija). */
 export async function pregledFinancija(env, tenant, sada = new Date(), upit = {}) {
   const danas = datumZagreb(sada), r = razdobljeFinancija(upit, danas);
   const prethodniOd = dodajMjeseci(r.od, -r.n);
-  const [ponude, agenti, sink, izvodi] = await Promise.all([
+  const [ponude, agenti, sink, izvodi, stavke] = await Promise.all([
     env.DB.prepare(`SELECT * FROM parra_ponude WHERE tenant_id = ?`).bind(tenant).all().then((x) => x.results.map(ponudaIzReda)),
     env.DB.prepare(`SELECT substr(kreirano, 1, 7) AS mjesec, SUM(trosak_usd) AS usd FROM pokretanja WHERE tenant_id = ? AND kreirano >= ? GROUP BY mjesec`)
       .bind(tenant, `${prethodniOd}-01`).all().then((x) => x.results),
     env.DB.prepare(`SELECT zadnje_uspjesno, greska FROM parra_sinkronizacija WHERE tenant_id = ?`).bind(tenant).first(),
     env.DB.prepare(`SELECT * FROM izvodi_mjesecno WHERE tenant_id = ?`).bind(tenant).all().then((x) => x.results.map(izvodIzReda)),
+    env.DB.prepare(`SELECT id, mjesec, datum, dobavljac, iznos, kategorija, usluga, izvor, status FROM troskovi_stavke WHERE tenant_id = ? AND status != 'odbijeno'`).bind(tenant).all().then((x) => x.results),
   ]);
   const izr = izracunajFinancije(ponude, agenti, danas, r.n, popisMjeseci(r.od, r.n));
   const prije = izracunajFinancije(ponude, agenti, danas, r.n, popisMjeseci(prethodniOd, r.n));
@@ -110,5 +122,6 @@ export async function pregledFinancija(env, tenant, sada = new Date(), upit = {}
     parra: sink ? { spojeno: true, zadnjeUspjesno: sink.zadnje_uspjesno, greska: sink.greska } : { spojeno: false },
     troskovi: zbrojIzvoda(izvodi, popisMjeseci(r.od, r.n), danas),
     ziro: ziroOdPocetka(izvodi, danas),
+    detalji: pregledTroskova(stavke, naplacenoPoUsluzi(ponude, [...izvodi.map((x) => x.mjesec), ...stavke.map((x) => x.mjesec)].sort()[0], danas)),
   };
 }

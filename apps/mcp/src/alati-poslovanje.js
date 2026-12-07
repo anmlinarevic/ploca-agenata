@@ -185,8 +185,10 @@ async function prodaja(a, { tenantId }, env) {
 async function financije(a, { tenantId }, env) {
   const upit = a.mjeseci != null || a.od || a.do ? { mjeseci: a.mjeseci, od: a.od, do: a.do } : {};
   const p = await pregledFinancija(env, tenantId, new Date(), upit);
+  const { stavke, prijedlozi, dobavljaci, ...detalji } = p.detalji;
   return {
     ...p,
+    detalji: { ...detalji, cekaPotvrdu: prijedlozi.length },
     napomena: 'Prihod je zbroj prihvaćenih ponuda iz Parre po mjesecu isporuke (EUR); naplaceno je stvarno uplaćeno. `agenti` je trošak AI agenata u USD. '
       + (p.troskovi.spojeno
         ? '`troskovi` i `mjeseci[].izvod` su zbrojevi s izvoda žiro računa po datumu uplate; `rezultat` je uplate minus troškovi. Štednja i privatne isplate nisu trošak. '

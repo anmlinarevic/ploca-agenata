@@ -1,7 +1,7 @@
 /* Mjesečni zbrojevi s izvoda žiro računa obrta: provjera upisa i zbroj za razdoblje.
  * Pravila razvrstavanja (vlasnik): „Genius” je štednja, privatno je samo prijenos na vlastiti tekući račun,
  * a sve ostalo što izlazi s računa je trošak poslovanja. */
-export const KATEGORIJE = ['materijal', 'dostava', 'pretplate', 'banka', 'drzava', 'ostalo'];
+export const KATEGORIJE = ['materijal', 'dostava', 'oprema', 'marketing', 'pretplate', 'prijevoz', 'drzava', 'banka', 'ostalo'];
 
 const MJESEC = /^\d{4}-(0[1-9]|1[0-2])$/;
 const centi = (x) => Math.round(x * 100);
