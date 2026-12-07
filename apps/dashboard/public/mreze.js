@@ -1,5 +1,6 @@
 /* Mreže i marketing: tabovi po mreži (Sve mreže, Facebook, Instagram, TikTok), više računa po mreži, dodavanje i uklanjanje računa.
- * Podaci: GET /api/racuni (svi računi) i GET /api/mreze (brojke Meta računa). Ploča samo čita mreže; ništa ne objavljuje. */
+ * Podaci: GET /api/racuni (svi računi) i GET /api/mreze (brojke Meta i TikTok računa). TikTok se spaja prijavom (/api/tiktok/spoji).
+ * Ploča samo čita mreže; ništa ne objavljuje i ne odgovara na komentare. */
 (function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -15,7 +16,7 @@
   var VRSTA = { reel: 'Reel', video: 'Video', slika: 'Fotografija', album: 'Album', objava: 'Objava' };
   var DAN_KRATKO = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 
-  var S = { upit: '', mjera: 'pregledi', tab: 'sve', racun: { facebook: 'sve', instagram: 'sve', tiktok: 'sve' }, dodaj: null, uklanjanje: null, racuni: [], podaci: null, ucitano: false, greska: null };
+  var S = { upit: '', mjera: 'pregledi', tab: 'sve', racun: { facebook: 'sve', instagram: 'sve', tiktok: 'sve' }, dodaj: null, uklanjanje: null, odspajanje: false, racuni: [], podaci: null, ucitano: false, greska: null };
 
   /* ---- pomoćno ---- */
   function n(v) { return v == null ? '–' : tocke(v); }
@@ -32,7 +33,7 @@
   function statusChip(r) {
     if (r.status === 'greska') return '<span class="chip greska">Greška</span>';
     if (r.status === 'spojeno') return '<span class="chip ok">Spojeno</span>';
-    if (r.status === 'rucno') return '<span class="chip nepoznato">Ručni uvoz</span>';
+    if (r.status === 'rucno') return '<span class="chip nepoznato">' + (r.mreza === 'tiktok' ? 'Nije spojen' : 'Ručni uvoz') + '</span>';
     return '<span class="chip pozor">Čeka prvo osvježavanje</span>';
   }
   function izabran(m) {
@@ -66,7 +67,9 @@
     var el = $('#raz-info'), rz = S.podaci && S.podaci.razdoblje;
     if (!rz) { el.hidden = true; return; }
     var dana = function (n) { return n + (n % 10 === 1 && n % 100 !== 11 ? ' dan' : ' dana'); };
-    el.textContent = 'Razdoblje: ' + dmg(rz.od) + (rz.dana > 1 ? ' – ' + dmg(rz.do) : '') + ' (' + dana(rz.dana) + '). Meta daje dnevne brojke s odgodom od 1 do 2 dana. Doseg je zbroj dnevnog dosega: ista se osoba broji svaki dan, pa za dulja razdoblja nije broj jedinstvenih osoba.';
+    el.textContent = 'Razdoblje: ' + dmg(rz.od) + (rz.dana > 1 ? ' – ' + dmg(rz.do) : '') + ' (' + dana(rz.dana) + '). ' + (S.tab === 'tiktok'
+      ? 'TikTok daje dnevne brojke s odgodom od 1 do 2 dana i najviše 60 dana unatrag; ploča ih čuva i dulje. Doseg TikTok daje samo po objavi.'
+      : 'Meta daje dnevne brojke s odgodom od 1 do 2 dana. Doseg je zbroj dnevnog dosega: ista se osoba broji svaki dan, pa za dulja razdoblja nije broj jedinstvenih osoba.');
     el.hidden = false;
   }
 
@@ -103,10 +106,10 @@
       gumb = 'Dodaj Instagram račun';
       koraci = ['Upišete ID stranice.', 'Uz Instagram se dodaje i Facebook stranica, ako je već niste dodali.', 'Pri prvom osvježavanju ploča pronađe Instagram i upiše njegovo korisničko ime.'];
     } else {
-      uvod = 'TikTok račun se za sada samo bilježi na ploči. Brojke (ručni uvoz iz TikTok Studija, zatim TikTok API) dolaze u sljedećoj fazi.';
+      uvod = 'Za brojke je dovoljno kliknuti „Spoji TikTok”: ploča sama doda račun kojim se prijavite. Ovdje račun samo zabilježite (npr. drugi račun koji još ne spajate).';
       polje = '<div class="polje"><label for="d-naziv-tt">Korisničko ime računa</label><input id="d-naziv-tt" type="text" autocomplete="off" placeholder="npr. @piccolini.play"></div>';
       gumb = 'Dodaj TikTok račun';
-      koraci = ['Račun se pojavljuje na tabu TikTok i u usporedbi mreža.', 'Objave za TikTok već se odobravaju na stranici Objave.'];
+      koraci = ['Račun se pojavljuje na tabu TikTok i u usporedbi mreža.', 'Kad se spoji TikTok istog korisničkog imena, brojke stižu na ovaj račun.'];
     }
     return '<form class="kartica dodaj" id="forma-dodaj" novalidate><div><h2 style="font-size:20px">Novi ' + ime + ' račun</h2><p class="sitno" style="margin:4px 0 0">' + uvod + '</p></div>' +
       '<div class="mreza-polja">' + polje + (m === 'tiktok' ? '' : '<div class="polje"><label for="d-naziv">Naziv na ploči (nije obavezno)</label><input id="d-naziv" type="text" maxlength="60" autocomplete="off" placeholder="npr. ' + (m === 'facebook' ? 'Piccolini Šivanje' : '@piccolini.sivanje') + '"></div>') +
@@ -126,13 +129,61 @@
       '<p>ID je samo brojke (obično 15 znamenki). Nije isto što i korisničko ime stranice, a nije ni ID Instagram računa.</p></div></details>';
   }
 
+  /* ---- TikTok: spajanje prijavom (samo čitanje) ---- */
+  function tiktokStatus(rs, sel) {
+    var t = (S.podaci && S.podaci.tiktok) || {}, crveno = function (x) { return '<p class="sitno" style="margin:0;color:var(--danger)">' + x + '</p>'; };
+    var bezKljuca = t.kljuc === false ? crveno('Ploča još nema ključ za šifriranje TikTok tokena (tajna TIKTOK_KLJUC). Upute su u docs/TIKTOK-SPAJANJE.md.') : '';
+    if (!t.spojeno) return '<section class="kartica najava"><div><span class="nadnaslov" style="font-size:12.5px">TikTok · samo čitanje</span><h2>Spoji TikTok</h2>' +
+      '<p class="sitno" style="margin:0">Prijavite se TikTok računom tvrtke (npr. @piccolini.play). Ploča traži samo dozvole za čitanje: brojke računa, objave, gledanje i izvore prometa. Ništa ne objavljuje i ne odgovara na komentare. Prijava vrijedi godinu dana.</p>' +
+      bezKljuca + (t.greska ? crveno(esc(t.greska)) : '') + '</div><div style="display:flex;flex-direction:column;gap:8px;flex:0 1 auto;align-items:flex-start"><button class="btn glavni" type="button" data-tiktok-spoji="1"' + (t.kljuc === false ? ' disabled' : '') + '>Spoji TikTok</button></div></section>';
+    var jedan = sel && sel !== 'sve' ? sel : null, greske = rs.filter(function (r) { return r.greska; });
+    var pon = t.greska && /istekla|opozvana|ponovno spoji/i.test(t.greska);
+    var tekst = (t.korisnik ? 'Spojen je @' + esc(t.korisnik) : 'TikTok je spojen') + (t.zadnjeUspjesno ? ' · osvježeno ' + vrijemeHr(t.zadnjeUspjesno) + '. Dalje se osvježava svakih 6 sati.' : ' · još nije pročitan.') +
+      ' TikTok daje brojke s odgodom od 24 do 48 sati.';
+    var odspoji = S.odspajanje
+      ? '<p class="sitno" style="margin:0">Odspojiti TikTok? Ploča briše svoje tokene i traži od TikToka da ih poništi. Prikupljeni podaci ostaju.</p><div class="akcije-racuna"><button class="btn opasno malo" type="button" data-tiktok-odspoji-da="1">Odspoji</button><button class="btn malo" type="button" data-tiktok-odspoji-ne="1">Odustani</button></div>'
+      : '<button class="btn malo" type="button" data-tiktok-odspoji="1">Odspoji TikTok</button>';
+    return '<section class="kartica najava"><div><span class="nadnaslov" style="font-size:12.5px">TikTok · samo čitanje</span><h2>' + (t.greska ? 'TikTok ima grešku' : 'TikTok je spojen') + '</h2>' +
+      '<p class="sitno" style="margin:0">' + tekst + '</p>' + (t.greska ? crveno(esc(t.greska)) : (!jedan ? greske.map(function (r) { return crveno(esc(r.naziv) + ': ' + esc(r.greska)); }).join('') : '')) + bezKljuca + '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;flex:0 1 auto;align-items:flex-start"><button class="btn' + (pon ? '' : ' glavni') + '" type="button" data-osvjezi="">Osvježi TikTok</button>' +
+      (pon ? '<button class="btn glavni" type="button" data-tiktok-spoji="1">Spoji ponovno</button>' : '') +
+      (jedan ? '<a class="btn malo" href="/objave.html#tiktok:' + esc(jedan.id) + '">Objave ovog računa</a>' : '') + odspoji + '</div></section>';
+  }
+
+  /* Gledanje TikTok računa: prosjek gledanja, do kraja, zadržano nakon 3 s, izvori prometa i zadnje objave s tim brojkama. */
+  var IZVORI_TT = { 'For You': 'Za tebe (For You)', 'Follow': 'Praćenja', 'Following': 'Praćenja', 'Personal Profile': 'Profil', 'Search': 'Pretraga', 'Direct Message': 'Poruke', 'Sound': 'Zvuk', 'Hashtag': 'Hashtag', 'Others': 'Ostalo', 'Other': 'Ostalo' };
+  function izvorHr(x) { return IZVORI_TT[x] || x; }
+  function postoGl(v) { return v == null ? '–' : P.broj(v * 100, v * 100 < 10 ? 1 : 0) + ' %'; }
+  function sek(v) { return v == null ? '–' : P.broj(v, 1) + ' s'; }
+  function tiktokGledanje(g) {
+    if (!g || !g.videi || !g.videi.length) return '';
+    var kpi = [
+      ['Prosječno gledanje', sek(g.prosjekGledanja), g.uzorak ? 'zadnjih ' + objaveRijec(g.uzorak) + ' s uvidima, ponderirano pregledima' : 'TikTok uvide daje s odgodom od 24 do 48 sati'],
+      ['Pogledano do kraja', postoGl(g.doKraja), 'udio pregleda do kraja videa'],
+      ['Ostalo nakon 3 s', postoGl(g.zadrzano3s), 'koliko gledatelja je još gledalo u 3. sekundi'],
+    ];
+    var izv = g.izvori.length ? g.izvori.map(function (x) {
+      return '<div style="display:grid;grid-template-columns:minmax(110px,1fr) 3fr auto;gap:10px;align-items:center;font-size:14px"><span>' + esc(izvorHr(x.izvor)) + '</span><span style="background:var(--line);border-radius:4px;height:8px;overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(x.udio * 100) + '%;background:var(--accent)"></i></span><b>' + postoGl(x.udio) + '</b></div>';
+    }).join('') : '<p class="prazno">TikTok još nije dao izvore prometa (stižu 24 do 48 sati nakon objave).</p>';
+    var red = g.videi.slice(0, 8).map(function (v) {
+      var izvor = v.izvori && v.izvori[0] ? esc(izvorHr(v.izvori[0].izvor)) + ' ' + postoGl(v.izvori[0].udio) : '–';
+      var ime = esc(v.opis || 'Video') + '<br><span class="sitno">' + datumHr(v.objavljeno) + (v.trajanje ? ' · ' + P.broj(v.trajanje, 0) + ' s' : '') + '</span>';
+      return '<tr><td>' + (v.poveznica ? '<a href="' + esc(v.poveznica) + '" target="_blank" rel="noopener">' + ime + '</a>' : ime) + '</td><td class="br">' + n(v.pregledi) + '</td><td class="br">' + n(v.doseg) +
+        '</td><td class="br">' + sek(v.prosjekGledanja) + '</td><td class="br">' + postoGl(v.doKraja) + '</td><td class="br">' + postoGl(v.zadrzano3s) + '</td><td>' + izvor + '</td></tr>';
+    }).join('');
+    return '<div class="kpi-red">' + kpi.map(function (k) { return '<div class="kartica kpi"><span class="naziv">' + k[0] + '</span><span class="broj">' + k[1] + '</span><span class="opis">' + k[2] + '</span></div>'; }).join('') + '</div>' +
+      '<section class="kartica okvir" style="gap:8px"><div><h2>Odakle dolaze pregledi</h2><span class="sitno" style="font-size:13px">Izvori prometa zadnjih objava, ponderirano pregledima.</span></div>' + izv + '</section>' +
+      '<section class="kartica okvir" style="gap:6px"><div><h2>Gledanje po objavi</h2><span class="sitno" style="font-size:13px">Doseg i gledanje TikTok daje s odgodom; za video bez aktivnosti 7 dana ploča čuva zadnje poznate brojke.</span></div>' +
+      '<div class="tablica-omot"><table class="racuni"><thead><tr><th>Objava</th><th class="br">Pregledi</th><th class="br">Doseg</th><th class="br">Prosjek</th><th class="br">Do kraja</th><th class="br">Nakon 3 s</th><th>Glavni izvor</th></tr></thead><tbody>' + red + '</tbody></table></div></section>';
+  }
+
   /* ---- status ---- */
   function statusKartica() {
-    var m = S.tab, meta = m === 'facebook' || m === 'instagram';
+    var m = S.tab;
     if (m === 'sve') return '';
     var rs = racuniMreze(m), sel = izabran(m);
+    if (m === 'tiktok') return tiktokStatus(rs, sel);
     if (!rs.length) return '<section class="kartica najava"><div><h2>Još nema ' + MREZE[m] + ' računa</h2><p class="sitno" style="margin:0">Dodaj prvi račun gumbom „Dodaj račun”.</p></div></section>';
-    if (!meta) return '<section class="kartica najava"><div><span class="nadnaslov" style="font-size:12.5px">TikTok · ručni uvoz</span><h2>TikTok brojke još nisu spojene</h2><p class="sitno" style="margin:0">Računi su evidentirani. Brojke (ručni uvoz CSV-a iz TikTok Studija, zatim TikTok API) dolaze u sljedećoj fazi.</p></div></section>';
     if (S.podaci && !S.podaci.meta.spojeno)
       return '<section class="kartica najava"><div><h2>Instagram i Facebook još nisu spojeni</h2><p class="sitno" style="margin:0">Računi su dodani, ali ploča još nema Meta token. Za spajanje treba token korisnika sustava koji upišeš kao tajnu (META_TOKEN). Upute su u docs/META-SPAJANJE.md.</p></div></section>';
     var sp = rs.filter(function (r) { return r.status === 'spojeno'; }).length, greske = rs.filter(function (r) { return r.greska; });
@@ -155,7 +206,8 @@
   function redRacuna(r) {
     var d = podaciRacuna(r.id), c = d && d.podaci;
     var ime = '<td><button class="racun-ime" type="button" data-otvori="' + esc(r.id) + '"><b>' + esc(r.naziv) + '</b>' + uslugaChip(r) + '</button></td>';
-    if (!c || r.mreza === 'tiktok') return ime + '<td class="br" colspan="5"><span class="sitno">' + (r.mreza === 'tiktok' ? 'Brojke dolaze u sljedećoj fazi' : 'Još nema brojki, čeka prvo osvježavanje') + '</span></td><td>' + statusChip(r) + '</td></tr>';
+    var ttBez = r.mreza === 'tiktok' && !r.zadnjeUspjesno;
+    if (!c || ttBez) return ime + '<td class="br" colspan="5"><span class="sitno">' + (ttBez ? 'Brojke stižu kad se TikTok spoji (gumb „Spoji TikTok”)' : 'Još nema brojki, čeka prvo osvježavanje') + '</span></td><td>' + statusChip(r) + '</td></tr>';
     var rast = c.pratiteljiRast, rz = d.razdoblje;
     if (rz) {
       var pr = rz.pregledi, ps = pr.vrijednost == null ? '<span class="sitno" title="' + esc(rz.dnevnoGreska || 'Dnevne brojke se još učitavaju') + '">–</span>' : tocke(pr.vrijednost) + (pr.promjena == null ? '' : ' <span class="' + (pr.promjena >= 0 ? 'rast' : 'pad') + '" style="font-size:12.5px">' + (pr.promjena >= 0 ? '+' : '') + pr.promjena + ' %</span>') + (rz.pokriveno < S.podaci.razdoblje.dana ? ' <span class="sitno" title="Dnevnih brojki ima za ' + rz.pokriveno + ' od ' + S.podaci.razdoblje.dana + ' dana">*</span>' : '');
@@ -205,11 +257,12 @@
   function grafRazdoblja(r, rz) {
     // Ako Meta za račun ne daje dnevne preglede, graf ima samo doseg (bez izbora mjere i bez praznog okvira za preglede).
     var bezPregleda = !!rz.dnevnoGreska && !rz.serija.some(function (x) { return x.pregledi != null; });
-    var dana = S.podaci.razdoblje.dana, mj = bezPregleda || S.mjera === 'doseg' ? 'doseg' : 'pregledi';
+    var tt = r.mreza === 'tiktok';   // TikTok daje dnevne preglede računa, ali ne dnevni doseg
+    var dana = S.podaci.razdoblje.dana, mj = tt ? 'pregledi' : bezPregleda || S.mjera === 'doseg' ? 'doseg' : 'pregledi';
     var naziv = mj === 'doseg' ? 'Doseg (zbroj dana)' : 'Pregledi';
     var ser = seriju(rz.serija, mj, dana);
     var glava = '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-start"><div><h2>' + naziv + (dana > 1 ? (ser.korak === 1 ? ' po danu' : ' po tjednu') : '') + '</h2><span class="sitno" style="font-size:13.6px">' + dmg(S.podaci.razdoblje.od) + (dana > 1 ? ' – ' + dmg(S.podaci.razdoblje.do) : '') + '</span></div>' +
-      (bezPregleda ? '' : '<label class="sitno">Mjera <select id="mjera-grafa" class="mali"><option value="pregledi"' + (mj === 'pregledi' ? ' selected' : '') + '>Pregledi</option><option value="doseg"' + (mj === 'doseg' ? ' selected' : '') + '>Doseg (zbroj dana)</option></select></label>') + '</div>';
+      (bezPregleda || tt ? '' : '<label class="sitno">Mjera <select id="mjera-grafa" class="mali"><option value="pregledi"' + (mj === 'pregledi' ? ' selected' : '') + '>Pregledi</option><option value="doseg"' + (mj === 'doseg' ? ' selected' : '') + '>Doseg (zbroj dana)</option></select></label>') + '</div>';
     if (dana === 1) return '<section class="kartica okvir">' + glava + '<p class="prazno">Za jedan dan nema grafa. Odaberite 7 dana ili dulje.</p></section>';
     if (ser.pts.length < 2) return '<section class="kartica okvir">' + glava + '<p class="prazno">' + (rz.dnevnoGreska ? 'Meta ne daje dnevne ' + (mj === 'pregledi' ? 'preglede' : 'brojke') + ' za ovaj račun: ' + esc(rz.dnevnoGreska) : 'Za ovo razdoblje još nema dnevnih brojki. Povijest se učitava u komadima po 30 dana, svakih 6 sati.') + '</p></section>';
     var W = 640, H = 220, L = 46, R = 12, T = 12, B = 26, pts = ser.pts, max = Math.max.apply(null, pts.map(function (p) { return p.v; })), korak = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1)))), vrh = Math.ceil(max / korak) * korak;
@@ -242,7 +295,7 @@
 
   /* ---- brojke jednog računa (kao prije, po računu) ---- */
   function racunBrojke(r) {
-    var d = podaciRacuna(r.id), c = d && d.podaci, fb = r.mreza === 'facebook';
+    var d = podaciRacuna(r.id), c = d && d.podaci, fb = r.mreza === 'facebook', tt = r.mreza === 'tiktok';
     if (!c || !r.zadnje) return '<section class="kartica okvir"><h2>' + esc(r.naziv) + ': još nema brojki</h2><p class="sitno">Brojke se pojave nakon prvog osvježavanja računa (do 6 sati) ili klikom na „Osvježi”. Rast pratitelja broji se od tog dana.</p></section>';
     var rast = c.pratiteljiRast, h = '';
     var rz = d.razdoblje, rzOk = rz && rz.pregledi && S.podaci.razdoblje, kpi;
@@ -254,7 +307,7 @@
       var bezPregleda = pr.vrijednost == null && !!rz.dnevnoGreska;   // Meta ne daje dnevne preglede: okvir se ne prikazuje
       kpi = [
         bezPregleda ? null : ['Pregledi', pr.vrijednost == null ? '–' : tocke(pr.vrijednost), pr.vrijednost == null ? (razlog || 'nema dnevnih brojki za razdoblje') : (nepotpuno || (pr.promjena == null ? 'usporedba nije moguća: prethodno razdoblje nije učitano' : postotak(pr.promjena, 'naspram prethodnog razdoblja')))],
-        ['Doseg (zbroj dana)', ds.vrijednost == null ? '–' : tocke(ds.vrijednost), ds.vrijednost == null ? 'nema dnevnih brojki za razdoblje' : (ds.promjena == null ? 'ista se osoba broji svaki dan' : postotak(ds.promjena, 'naspram prethodnog razdoblja'))],
+        tt ? null : ['Doseg (zbroj dana)', ds.vrijednost == null ? '–' : tocke(ds.vrijednost), ds.vrijednost == null ? 'nema dnevnih brojki za razdoblje' : (ds.promjena == null ? 'ista se osoba broji svaki dan' : postotak(ds.promjena, 'naspram prethodnog razdoblja'))],
         ['Objave u razdoblju', String(rz.objaveBroj), rz.objaveDostupnoOd ? 'ploča čuva objave od ' + P.datum(rz.objaveDostupnoOd) : 'još nema spremljenih objava'],
         fb ? ['Zadnjih 5 objava', n(c.prosjekZadnjih5), c.promjena5 == null ? 'prosjek pregleda · usporedba kad bude 10 objava s brojkama' : postotak(c.promjena5, 'naspram prethodnih 5')]
           : ['Spremanja po objavi', c.spremanjaPoObjavi == null ? '–' : P.broj(c.spremanjaPoObjavi, 1), 'zadnjih 5 objava · najbolji signal da se netko vraća'],
@@ -263,11 +316,11 @@
     } else {
       kpi = [
         ['Zadnjih 5 objava', n(c.prosjekZadnjih5), c.promjena5 == null ? 'prosjek pregleda · usporedba kad bude 10 objava s brojkama' : postotak(c.promjena5, 'naspram prethodnih 5')],
-        ['Doseg, 28 dana', n(c.doseg28), c.dosegPromjena == null ? 'koliko je računa vidjelo sadržaj' : postotak(c.dosegPromjena, 'naspram prethodnih 28 dana')],
-        fb ? ['Pregledi, 28 dana', n(c.pregledi28), c.preglediPromjena == null ? 'svi pregledi sadržaja stranice' : postotak(c.preglediPromjena, 'naspram prethodnih 28 dana')]
+        tt ? null : ['Doseg, 28 dana', n(c.doseg28), c.dosegPromjena == null ? 'koliko je računa vidjelo sadržaj' : postotak(c.dosegPromjena, 'naspram prethodnih 28 dana')],
+        fb || tt ? ['Pregledi, 28 dana', n(c.pregledi28), c.preglediPromjena == null ? 'svi pregledi sadržaja stranice' : postotak(c.preglediPromjena, 'naspram prethodnih 28 dana')]
           : ['Spremanja po objavi', c.spremanjaPoObjavi == null ? '–' : P.broj(c.spremanjaPoObjavi, 1), 'zadnjih 5 objava · najbolji signal da se netko vraća'],
         pratKpi
-      ];
+      ].filter(Boolean);
     }
     var v = c.graf, graf, max = Math.max.apply(null, v.map(function (x) { return x.pregledi; }).concat([1]));
     if (!v.length) graf = '<p class="prazno" style="align-self:center">Još nema objava s brojkama.</p>';
@@ -300,7 +353,7 @@
       return o.poveznica ? '<a class="objava-red" href="' + esc(o.poveznica) + '" target="_blank" rel="noopener">' + tijelo + '</a>' : '<div class="objava-red">' + tijelo + '</div>';
     }).join('') : '<p class="prazno">Još nema objava.</p>';
     h += '<section class="kartica okvir sazetak-mreza" style="gap:8px"><h2>Što se vidi iz brojki</h2><span class="sitno" style="font-size:13px">Izračun ploče iz objava računa ' + esc(r.naziv) + '. Tjedni sažetak Analitičara mreža dolazi kad se pokrene agent.</span><div>' + uvidi + '</div></section>' +
-      '<div class="kpi-red">' + kpi.map(function (k) { return '<div class="kartica kpi"><span class="naziv">' + k[0] + '</span><span class="broj">' + k[1] + '</span><span class="opis">' + k[2] + '</span></div>'; }).join('') + '</div>' + (rzOk ? grafRazdoblja(r, rz) : '') +
+      '<div class="kpi-red">' + kpi.map(function (k) { return '<div class="kartica kpi"><span class="naziv">' + k[0] + '</span><span class="broj">' + k[1] + '</span><span class="opis">' + k[2] + '</span></div>'; }).join('') + '</div>' + (rzOk ? grafRazdoblja(r, rz) : '') + (tt ? tiktokGledanje(d.tiktok) : '') +
       '<div class="par"><section class="kartica okvir"><div style="display:flex;flex-direction:column;gap:2px"><h2>Pregledi zadnjih 10 objava</h2><span class="sitno" style="font-size:13.6px">Svijetli stupci su prethodnih 5, tamni zadnjih 5. Crtkana crta je prosjek zadnjih 5.</span></div><div class="stupci-grafa" role="img" aria-label="' + esc(r.naziv) + ': pregledi zadnjih 10 objava">' + graf + '</div><div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-soft)"><span>starije</span><span>novije</span></div></section>' +
       '<section class="kartica okvir"><div style="display:flex;flex-direction:column;gap:2px"><h2>Kad objaviti</h2><span class="sitno" style="font-size:13.6px">Prosječni pregledi po danu i satu objave, zadnjih 180 dana, samo za ovaj račun.</span></div><div class="toplina" role="table" aria-label="Pregledi po danu i satu objave">' + top + '</div><p style="margin:0;font-size:14.6px;color:var(--ink-mid)">' + redovi.map(function (x) { return '<span style="display:block">' + x + '</span>'; }).join('') + '</p></section></div>' +
       '<section class="kartica okvir" style="gap:6px"><h2>Zadnje objave</h2><span class="sitno" style="font-size:13px">Pregledi · doseg · spremanja. Klik otvara objavu.</span><div>' + objave + '</div></section>';
@@ -310,7 +363,7 @@
   function mrezaSadrzaj() {
     var m = S.tab, rs = racuniMreze(m), sel = izabran(m);
     if (!rs.length) return '';
-    if (m === 'tiktok') return '<section class="kartica okvir"><h2>TikTok računi</h2>' + tablica(rs, false) + '</section>';
+    if (m === 'tiktok' && !(S.podaci && S.podaci.tiktok && S.podaci.tiktok.zadnjeUspjesno)) return '<section class="kartica okvir"><h2>TikTok računi</h2>' + tablica(rs, false) + '</section>';
     if (sel === 'sve') return '<section class="kartica okvir"><div><h2>Računi: ' + MREZE[m] + '</h2><span class="sitno" style="font-size:13px">Odaberite račun za brojke po objavama i „Kad objaviti”. Ti pregledi ne miješaju publike različitih računa.</span></div>' + tablica(rs, false) + '</section>';
     return racunBrojke(sel);
   }
@@ -344,8 +397,27 @@
         .catch(function (err) { b.disabled = false; poruka(err.message, 'greska'); });
       return;
     }
+    if (d.tiktokSpoji) {
+      b.disabled = true; poruka('Otvaram TikTokovu prijavu…');
+      P.api('POST', '/api/tiktok/spoji', {}).then(function (r) { location.href = r.url; })
+        .catch(function (err) { b.disabled = false; poruka(err.message, 'greska'); });
+      return;
+    }
+    if (d.tiktokOdspoji) { S.odspajanje = true; crtaj(); return; }
+    if (d.tiktokOdspojiNe) { S.odspajanje = false; crtaj(); return; }
+    if (d.tiktokOdspojiDa) {
+      b.disabled = true;
+      P.api('POST', '/api/tiktok/odspoji', {}).then(function () { S.odspajanje = false; poruka('TikTok je odspojen. Prikupljeni podaci ostaju.', 'ok'); return ucitaj(); })
+        .catch(function (err) { b.disabled = false; poruka(err.message, 'greska'); });
+      return;
+    }
+    if (d.osvjezi !== undefined && S.tab === 'tiktok') {
+      b.disabled = true; poruka('Čitam TikTok…');
+      P.api('POST', '/api/tiktok/osvjezi', {}).then(function (r) { poruka('Objava: ' + r.objava + ', dana s brojkama: ' + r.dana + '.', 'ok'); return ucitaj(); })
+        .catch(function (err) { poruka(err.message, 'greska'); return ucitaj(); });
+      return;
+    }
     if (d.osvjezi !== undefined) {
-      if (S.tab === 'tiktok') return;
       b.disabled = true; poruka('Čitam ' + (d.osvjezi ? 'račun' : MREZE[S.tab]) + '…');
       P.api('POST', '/api/meta/osvjezi', d.osvjezi ? { racun: d.osvjezi } : {}).then(function (r) { poruka('Objava: ' + r.objava + ', osvježenih brojki: ' + r.uvida + '.', 'ok'); return ucitaj(); })
         .catch(function (err) { poruka(err.message, 'greska'); return ucitaj(); });
@@ -376,5 +448,12 @@
   window.addEventListener('hashchange', function () { hashProcitaj(); crtaj(); });
 
   hashProcitaj(); crtaj();
+  // Povratak s TikTokove prijave: /mreze.html?tiktok=spojeno|greska&poruka=…#tiktok
+  (function () {
+    var q = new URLSearchParams(location.search), st = q.get('tiktok');
+    if (!st) return;
+    poruka(st === 'spojeno' ? 'TikTok je spojen. Brojke su učitane, a dalje se osvježavaju svakih 6 sati.' : (q.get('poruka') || 'Spajanje TikToka nije uspjelo.'), st === 'spojeno' ? 'ok' : 'greska');
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  })();
   RAZ.init($('#razdoblje'), { skrijRaspon: true, onChange: function (r) { S.upit = r.preset === 'custom' ? 'od=' + r.od + '&do=' + r.do : 'dana=' + r.dana; ucitaj(); } });
 })();

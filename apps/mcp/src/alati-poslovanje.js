@@ -65,24 +65,33 @@ async function mreze(a, { tenantId }, env) {
   const redoslijed = a.redoslijed ?? 'najnovije';
   if (!SORT_OBJAVA[redoslijed]) throw new Error(`redoslijed: ${Object.keys(SORT_OBJAVA).join(', ')}`);
   const trazi = tekst(a.racun, 'racun')?.replace(/^@/, '').toLowerCase() ?? null;
-  if (a.mreza != null && !['facebook', 'instagram'].includes(a.mreza)) throw new Error('mreza: facebook ili instagram');
+  if (a.mreza != null && !['facebook', 'instagram', 'tiktok'].includes(a.mreza)) throw new Error('mreza: facebook, instagram ili tiktok');
 
   const p = await pregledMreza(env, tenantId, sada, razdobljeIz(a, { dana: 28 }));
-  let racuni = p.racuni.filter((r) => (!a.mreza || r.mreza === a.mreza)
+  // TikTok račun ima brojke tek kad je TikTok spojen na ploči i barem jednom pročitan; do tada je među računima bez brojki.
+  const imaBrojke = (x) => x.mreza !== 'tiktok' || !!x.zadnjeUspjesno;
+  let racuni = p.racuni.filter((r) => imaBrojke(r) && (!a.mreza || r.mreza === a.mreza)
     && (!trazi || r.id.toLowerCase() === trazi || r.naziv.replace(/^@/, '').toLowerCase() === trazi));
-  if (trazi && !racuni.length) throw new Error(`Nema računa „${a.racun}”. Računi: ${p.racuni.map((r) => `${r.naziv} (${r.mreza}, id ${r.id})`).join('; ') || 'nijedan'}`);
+  if (trazi && !racuni.length) throw new Error(`Nema računa s brojkama „${a.racun}”. Računi: ${p.racuni.map((r) => `${r.naziv} (${r.mreza}, id ${r.id})`).join('; ') || 'nijedan'}`);
   const jedan = racuni.length === 1;
   const r = p.razdoblje;
 
-  // Objave u razdoblju sa svim brojkama (stranica ih prikazuje sažetije).
-  const objave = limit === 0 || !racuni.length ? [] : (await env.DB.prepare(
-    `SELECT racun_id, vrsta, objavljeno, opis, poveznica, pregledi, doseg, lajkovi, komentari, spremanja, dijeljenja
-     FROM meta_objave WHERE tenant_id = ? AND racun_id IN (${racuni.map(() => '?').join(',')}) AND objavljeno >= ? AND objavljeno < ?
+  // Objave u razdoblju sa svim brojkama (stranica ih prikazuje sažetije). TikTok objave imaju i prosjek gledanja i udio gledanja do kraja.
+  const objaveIz = async (tablica, stupci, lista) => (limit === 0 || !lista.length ? [] : (await env.DB.prepare(
+    `SELECT racun_id, vrsta, objavljeno, opis, poveznica, pregledi, doseg, lajkovi, komentari, spremanja, dijeljenja${stupci}
+     FROM ${tablica} WHERE tenant_id = ? AND racun_id IN (${lista.map(() => '?').join(',')}) AND objavljeno >= ? AND objavljeno < ?
      ORDER BY ${SORT_OBJAVA[redoslijed]}`,
-  ).bind(tenantId, ...racuni.map((x) => x.id), `${r.od}T00:00:00Z`, new Date(Date.parse(`${r.do}T00:00:00Z`) + DAN).toISOString()).all()).results;
+  ).bind(tenantId, ...lista.map((x) => x.id), `${r.od}T00:00:00Z`, new Date(Date.parse(`${r.do}T00:00:00Z`) + DAN).toISOString()).all()).results);
+  const objave = [
+    ...(await objaveIz('meta_objave', '', racuni.filter((x) => x.mreza !== 'tiktok'))),
+    ...(await objaveIz('tiktok_objave', ', prosjek_gledanja AS prosjekGledanjaS, do_kraja AS doKraja', racuni.filter((x) => x.mreza === 'tiktok'))),
+  ];
 
-  const ostali = (await env.DB.prepare(`SELECT mreza, naziv, status FROM racuni WHERE tenant_id = ? AND aktivan = 1 AND mreza NOT IN ('facebook', 'instagram')`)
-    .bind(tenantId).all()).results;
+  const ostali = [
+    ...p.racuni.filter((x) => !imaBrojke(x)).map((x) => ({ mreza: x.mreza, naziv: x.naziv, razlog: 'TikTok još nije spojen na ploči (Mreže → TikTok → Spoji TikTok).' })),
+    ...(await env.DB.prepare(`SELECT mreza, naziv FROM racuni WHERE tenant_id = ? AND aktivan = 1 AND mreza NOT IN ('facebook', 'instagram', 'tiktok')`).bind(tenantId).all()).results
+      .map((x) => ({ mreza: x.mreza, naziv: x.naziv, razlog: 'Ploča brojke ove mreže još ne povlači.' })),
+  ];
 
   const rez = {
     danas: p.danas,
@@ -106,11 +115,15 @@ async function mreze(a, { tenantId }, env) {
           dan: k.dan ? { dan: p.dani[k.dan.indeks], medijanPregleda: k.dan.medijan, objava: k.dan.objava } : null,
         },
         uvidi: d.uvidi.map((u) => u.tekst),
+        ...(x.tiktok ? { gledanje: {
+          uzorak: x.tiktok.uzorak, prosjekGledanjaS: x.tiktok.prosjekGledanja, doKraja: x.tiktok.doKraja, zadrzanoNakon3s: x.tiktok.zadrzano3s, izvori: x.tiktok.izvori,
+          napomena: 'Zadnjih do 10 objava s TikTokovim uvidima, ponderirano pregledima. doKraja i zadrzanoNakon3s su udjeli (0 do 1).',
+        } } : {}),
         ...(jedan ? { niz: niz(rr.serija || [], ['pregledi', 'doseg']) } : {}),
         objave: objave.filter((o) => o.racun_id === x.id).slice(0, limit).map(({ racun_id, ...o }) => o),
       };
     }),
-    ...(ostali.length ? { bezBrojki: ostali.map((o) => ({ mreza: o.mreza, naziv: o.naziv, razlog: 'Ploča brojke ove mreže još ne povlači.' })) } : {}),
+    ...(ostali.length ? { bezBrojki: ostali } : {}),
     ...(jedan ? {} : { savjet: 'Za niz po danima (ili tjednima) i više objava navedi `racun`.' }),
   };
   const najvise = (n) => (x) => x.racuni.forEach((y) => { y.objave = y.objave.slice(0, n); });
@@ -182,14 +195,15 @@ async function financije(a, { tenantId }, env) {
 export const POSLOVANJE = [
   {
     name: 'dohvati_mreze',
-    description: 'Brojke s Instagrama i Facebooka koje ploča povlači (isto kao stranica Mreže): po računu pratitelji, pregledi i doseg za razdoblje s usporedbom, '
+    description: 'Brojke s Instagrama, Facebooka i TikToka koje ploča povlači (isto kao stranica Mreže): po računu pratitelji, pregledi i doseg za razdoblje s usporedbom, '
       + 'prosjek zadnjih 5 objava naspram prethodnih 5, spremanja, najbolji sat i dan objave, zaključci ploče i objave s brojkama '
-      + '(pregledi, doseg, lajkovi, komentari, spremanja, dijeljenja). Zadano zadnjih 28 dana i svi aktivni računi.',
+      + '(pregledi, doseg, lajkovi, komentari, spremanja, dijeljenja). TikTok računi imaju i `gledanje` (prosječno gledanje, udio do kraja, zadržano nakon 3 s, izvori prometa). '
+      + 'Zadano zadnjih 28 dana i svi aktivni računi.',
     inputSchema: {
       type: 'object',
       properties: {
         ...RAZDOBLJE_DANA(1, 'Zadano 28 (do jučer).'),
-        mreza: { type: 'string', enum: ['facebook', 'instagram'] },
+        mreza: { type: 'string', enum: ['facebook', 'instagram', 'tiktok'] },
         racun: { type: 'string', description: 'Jedan račun: naziv (npr. @piccolini.sivanje) ili id. Tada dobiješ i niz po danima ili tjednima.' },
         objava: { type: 'integer', minimum: 0, maximum: 50, default: 8, description: 'Najviše objava po računu u razdoblju.' },
         redoslijed: { type: 'string', enum: Object.keys(SORT_OBJAVA), default: 'najnovije' },

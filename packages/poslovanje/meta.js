@@ -3,6 +3,7 @@
  * je dodijeljena imovina); ide u zaglavlje (ne u adresu), nikad u bazu ni pregledniku. Računi (stranice) su u tablici `racuni`;
  * tajna META_STRANICA se još čita samo za prijelaz sa stare postavke. Instagram poslovni račun pronalazi se preko stranice. */
 import { osiguraStareRacune } from './racuni.js';
+import { stanjeTiktoka, tiktokObjave, tiktokRazdoblja, tiktokGledanje } from './tiktok.js';
 
 const OSNOVA = 'https://graph.facebook.com';
 const VERZIJA = 'v25.0';
@@ -565,41 +566,55 @@ async function brojkeRazdoblja(db, tenant, racuni, r, objave) {
 /** Sve za ekran Mreže: popis računa s brojkama svakog, a `kanali` i `meta` ostaju (prvi račun po mreži) da stari ekran radi dok se ne prebaci. */
 export async function pregledMreza(env, tenant, sada = new Date(), upit = null) {
   const db = env.DB, danas = datumZg(sada);
-  const [racuni, objave, prat, raz] = await Promise.all([
-    db.prepare(`SELECT * FROM racuni WHERE tenant_id = ? AND aktivan = 1 AND mreza IN ('facebook', 'instagram') ORDER BY mreza, kreirano, id`).bind(tenant).all(),
-    db.prepare(`SELECT * FROM meta_objave WHERE tenant_id = ? AND objavljeno >= ? ORDER BY objavljeno`).bind(tenant, new Date(sada.getTime() - 200 * DAN).toISOString()).all(),
+  const od200 = new Date(sada.getTime() - 200 * DAN).toISOString();
+  const [racuni, objaveMete, objaveTiktoka, prat, raz, tiktok] = await Promise.all([
+    db.prepare(`SELECT * FROM racuni WHERE tenant_id = ? AND aktivan = 1 AND mreza IN ('facebook', 'instagram', 'tiktok') ORDER BY mreza, kreirano, id`).bind(tenant).all(),
+    db.prepare(`SELECT * FROM meta_objave WHERE tenant_id = ? AND objavljeno >= ? ORDER BY objavljeno`).bind(tenant, od200).all(),
+    tiktokObjave(db, tenant, od200),
     db.prepare(`SELECT racun_id, datum, vrijednost AS pratitelji FROM brojke_dan WHERE tenant_id = ? AND mjera = 'pratitelji' AND datum >= ? ORDER BY datum`).bind(tenant, new Date(sada.getTime() - 40 * DAN).toISOString().slice(0, 10)).all(),
     db.prepare(`SELECT * FROM meta_razdoblje WHERE tenant_id = ?`).bind(tenant).all(),
+    stanjeTiktoka(env, tenant),
   ]);
+  const objave = [...objaveMete.results, ...objaveTiktoka];
+  // TikTok nema Metine zbrojeve za 28 dana: računaju se iz dnevnih pregleda (TikTok ih daje 60 dana unatrag).
+  const tt = racuni.results.filter((r) => r.mreza === 'tiktok');
+  const ttRazdoblja = Object.fromEntries(await Promise.all(tt.map(async (r) => [r.id, await tiktokRazdoblja(db, tenant, r.id, danas)])));
+  const ttGledanje = Object.fromEntries(await Promise.all(tt.map(async (r) => [r.id, await tiktokGledanje(db, tenant, r.id)])));
   const podaci = (r) => izracunajKanal({
-    objave: objave.results.filter((o) => o.racun_id === r.id), pratitelji: prat.results.filter((p) => p.racun_id === r.id),
-    razdoblja: Object.fromEntries(raz.results.filter((x) => x.racun_id === r.id).map((x) => [x.oznaka, x])), danas,
+    objave: objave.filter((o) => o.racun_id === r.id), pratitelji: prat.results.filter((p) => p.racun_id === r.id),
+    razdoblja: r.mreza === 'tiktok' ? ttRazdoblja[r.id] : Object.fromEntries(raz.results.filter((x) => x.racun_id === r.id).map((x) => [x.oznaka, x])), danas,
   });
   const lista = racuni.results.map((r) => ({
     id: r.id, mreza: r.mreza, naziv: r.naziv, usluga: r.usluga, status: r.status, zadnje: r.zadnje, zadnjeUspjesno: r.zadnje_uspjesno,
     greska: r.greska, upozorenja: parse(r.upozorenja_json) || [], povijestOd: r.povijest_od, podaci: podaci(r),
+    ...(r.mreza === 'tiktok' ? { tiktok: ttGledanje[r.id] } : {}),
   }));
   const razdoblje = upit && (upit.dana != null || upit.od || upit.do) ? razdobljeMreza(upit, danas) : null;
   if (razdoblje) {
-    const sve = (await db.prepare(`SELECT * FROM meta_objave WHERE tenant_id = ? AND objavljeno >= ? ORDER BY objavljeno`).bind(tenant, `${razdoblje.dod(razdoblje.od, -1)}T00:00:00Z`).all()).results;
+    const odRaz = `${razdoblje.dod(razdoblje.od, -1)}T00:00:00Z`;
+    const sve = [...(await db.prepare(`SELECT * FROM meta_objave WHERE tenant_id = ? AND objavljeno >= ? ORDER BY objavljeno`).bind(tenant, odRaz).all()).results,
+      ...(await tiktokObjave(db, tenant, odRaz))];
     const b = await brojkeRazdoblja(db, tenant, racuni.results, razdoblje, sve);
-    const prviPost = (await db.prepare(`SELECT MIN(objavljeno) AS prvi FROM meta_objave WHERE tenant_id = ?`).bind(tenant).first())?.prvi ?? null;
+    const prviPost = (await db.prepare(`SELECT MIN(prvi) AS prvi FROM (SELECT MIN(objavljeno) AS prvi FROM meta_objave WHERE tenant_id = ?1
+      UNION ALL SELECT MIN(objavljeno) FROM tiktok_objave WHERE tenant_id = ?1)`).bind(tenant).first())?.prvi ?? null;
     for (const r of lista) {
       const rr = racuni.results.find((x) => x.id === r.id);
       r.razdoblje = { ...b[r.id], dnevnoGreska: rr?.dnevno_greska ?? null, povijestDnevnoOd: rr?.povijest_dnevno_od ?? null, objaveDostupnoOd: prviPost ? prviPost.slice(0, 10) : null };
     }
   }
+  const metaLista = lista.filter((r) => r.mreza !== 'tiktok');
   const prvi = (m) => lista.find((r) => r.mreza === m) || null;
   const fb = prvi('facebook'), ig = prvi('instagram');
-  const najnovije = (k) => lista.map((r) => r[k]).filter(Boolean).sort().pop() ?? null;
+  const najnovije = (k) => metaLista.map((r) => r[k]).filter(Boolean).sort().pop() ?? null;
   const prazno = () => izracunajKanal({ danas });
   return {
     danas,
     meta: {
-      spojeno: metaPodesena(env, tenant), zadnje: najnovije('zadnje'), zadnjeUspjesno: najnovije('zadnjeUspjesno'), greska: lista.find((r) => r.greska)?.greska ?? null,
-      upozorenja: lista.flatMap((r) => r.upozorenja).slice(0, 8), igIme: ig ? ig.naziv.replace(/^@/, '') : null, stranicaIme: fb?.naziv ?? null,
+      spojeno: metaPodesena(env, tenant), zadnje: najnovije('zadnje'), zadnjeUspjesno: najnovije('zadnjeUspjesno'), greska: metaLista.find((r) => r.greska)?.greska ?? null,
+      upozorenja: metaLista.flatMap((r) => r.upozorenja).slice(0, 8), igIme: ig ? ig.naziv.replace(/^@/, '') : null, stranicaIme: fb?.naziv ?? null,
       igSpojen: !!racuni.results.find((r) => r.mreza === 'instagram' && r.vanjski_id),
     },
+    tiktok,
     sati: SATI, dani: DANI,
     razdoblje: razdoblje ? { od: razdoblje.od, do: razdoblje.do, dana: razdoblje.dana } : null,
     racuni: lista,

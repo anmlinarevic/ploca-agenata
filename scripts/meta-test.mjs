@@ -67,3 +67,12 @@ ok(tudje.status === 503, 'drugi zakupac nema Metu');
 const tp = await zovi('GET', '/api/mreze', undefined, 'savjetnik@test.hr', 'drugi');
 ok(tp.status === 200 && tp.d.kanali.instagram.objave.length === 0 && !tp.d.meta.spojeno, 'drugi zakupac ne vidi Piccolinijeve mreže');
 ok(!/test-meta/.test(JSON.stringify(p)) && !/test-meta/.test(tp.t), 'token se nikad ne vraća pregledniku');
+
+// ---- TikTok na pravom Workeru: bez ključa za šifriranje nema spajanja, povratak bez prijave vraća na Mreže s porukom ----
+ok(p.tiktok && p.tiktok.spojeno === false && p.tiktok.kljuc === false, 'Mreže javljaju stanje TikToka (nije spojen, nema ključa)');
+const ts = await zovi('POST', '/api/tiktok/spoji', {});
+ok(ts.status === 502 && /TIKTOK_KLJUC/.test(ts.d?.greska || ''), `spajanje bez ključa kaže što fali (${ts.status})`);
+const tpov = await fetch(URL_ + '/api/tiktok/povratak?state=nepostojece&code=x', { headers: { 'x-dev-user': 'vlasnik@test.hr' }, redirect: 'manual' });
+ok(tpov.status === 302 && /\/mreze\.html\?tiktok=greska&poruka=.+#tiktok$/.test(tpov.headers.get('location') || ''), 'povratak s nepoznatim stanjem vraća na Mreže s porukom');
+const tos = await zovi('POST', '/api/tiktok/osvjezi', {});
+ok(tos.status === 502 && /nije spojen/.test(tos.d?.greska || ''), 'osvježavanje bez veze kaže da TikTok nije spojen');
