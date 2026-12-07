@@ -2,6 +2,8 @@
 import http from 'node:http';
 import { d1, nova } from './d1-sqlite.mjs';
 import { primiIzvod } from '../apps/izvrsitelj/src/izvod.js';
+import { pregledFinancija } from '../packages/poslovanje/financije.js';
+import { urediStavku, pripremiStavke, pravilaZakupca, upisStavki } from '../packages/poslovanje/troskovi.js';
 
 const ok = (c, m) => { if (!c) { console.error('PAO:', m); process.exitCode = 1; } else console.log('ok  ', m); };
 let prijepis, zahtjevi = [];
@@ -24,7 +26,7 @@ const salji = async (tijelo, kljuc = 'tajna') => {
   const r = await primiIzvod(new Request('https://x/izvod', { method: 'POST', headers: { authorization: `Bearer ${kljuc}` }, body: JSON.stringify({ pdf: 'JVBERi0x', ...tijelo }) }), E, pomoc);
   return { kod: r.status, ...(await r.json()) };
 };
-const t = (opis, isplata, uplata, stanje, iban = '') => ({ opis, iban_druge_strane: iban, isplata, uplata, stanje });
+const t = (opis, isplata, uplata, stanje, iban = '') => ({ datum: '2026-04-10', dobavljac: opis.split('; ').pop(), opis, iban_druge_strane: iban, isplata, uplata, stanje });
 const BANKA = 'HPB d.d.';
 const travanj = () => ({ ima_ziro: true, mjesec: '2026-04', stanje_pocetak: 20, stanje_kraj: 100, transakcije: [
   t('Placanje ponude 1/3', 0, 500, 520),
@@ -33,7 +35,7 @@ const travanj = () => ({ ima_ziro: true, mjesec: '2026-04', stanje_pocetak: 20, 
   t('1449 doh.obrt-pauš.; Porez na dohodak', 16.95, 0, 252.7),
   t('A; VLASNIK', 100, 0, 152.7, 'HR00 2390 0013 0000 0222 2'),
   t('Narudžba; MAT TEXTILE D.O.O.; HR00-2222', 52.7, 0, 100),
-] });
+], osobni_prijedlozi: [{ datum: '2026-04-03', dobavljac: 'Tiskara Primjer d.o.o.', iznos: 30 }, { datum: '2026-04-04', dobavljac: 'Nepoznata trgovina', iznos: 12.5 }] });
 
 ok((await salji({}, 'kriva')).kod === 401 && zahtjevi.length === 0, 'krivi ključ: 401, bez poziva API-ja');
 ok((await salji({ pdf: 'bm90IGEgcGRm' })).kod === 400, 'nije PDF');
@@ -55,6 +57,35 @@ ok(!JSON.stringify(db.prepare('SELECT * FROM izvodi_mjesecno').all().concat(db.p
 ok(db.prepare(`SELECT COUNT(*) AS n FROM pokretanja WHERE vrsta = 'izvod' AND trosak_usd > 0`).get().n === 2, 'trošak čitanja se bilježi');
 const prije = zahtjevi.length;
 ok((await salji({ mjesec: '2026-04' })).status === 'vec_upisan' && zahtjevi.length === prije, 'već upisan mjesec: bez troška');
+
+// ---- stavke troškova ----
+let d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'))).detalji;
+ok(d.stavke.length === 3 && d.ukupno === 70 && d.ziro === 70 && d.privatno === 0, `troškovi sa žiro računa kao stavke (${d.ukupno})`);
+ok(d.prijedlozi.length === 2 && d.prijedlozi.some((x) => x.kategorija === 'marketing'), 'prijedlozi s osobnog računa čekaju potvrdu i ne zbrajaju se');
+ok(!d.stavke.some((x) => /HRd{10}/.test(x.dobavljac)), 'dobavljač bez IBAN-a');
+const uredi = async (a) => { const r2 = await urediStavku(E, 't1', a, '2026-12-08T10:00:00Z'); await E.DB.batch(r2.naredbe); return r2; };
+const [tiskara, trgovina] = ['Tiskara Primjer d.o.o.', 'Nepoznata trgovina'].map((n) => d.prijedlozi.find((x) => x.dobavljac === n));
+await uredi({ id: tiskara.id, status: 'potvrdjeno', usluga: 'igraonica', zapamti: true });
+const odb = await uredi({ id: trgovina.id, status: 'odbijeno' });
+ok(!JSON.stringify([odb.prije, odb.poslije]).includes('trgovina'), 'u dnevnik izmjena ne ide dobavljač');
+const red2 = db.prepare('SELECT * FROM troskovi_stavke WHERE id = ?').get(trgovina.id);
+ok(red2.dobavljac === null && red2.iznos === null && red2.datum === null, 'odbijena stavka gubi naziv, iznos i datum');
+d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'))).detalji;
+ok(d.ukupno === 100 && d.privatno === 30 && d.poUsluzi.igraonica.troskovi === 30 && d.prijedlozi.length === 0, 'potvrđeno ulazi u zbroj i po usluzi');
+const ziro = d.stavke.find((x) => x.izvor === 'ziro');
+await urediStavku(E, 't1', { id: ziro.id, status: 'odbijeno' }, 'x').then(() => ok(false, 'žiro stavka se ne odbija'), (e) => ok(/osobnog računa/.test(e.message), 'stavka sa žiro računa se ne može odbiti'));
+await urediStavku(E, 't2', { id: ziro.id, usluga: 'sivanje' }, 'x').then(() => ok(false, 'drugi zakupac'), (e) => ok(/ne postoji/.test(e.message), 'drugi zakupac ne dira tuđe stavke'));
+const novi = await pripremiStavke('2026-05', [{ izvor: 'privatno', datum: '2026-05-02', dobavljac: 'TISKARA PRIMJER', iznos: 9, kategorija: 'ostalo' }], await pravilaZakupca(E, 't1'));
+ok(novi[0].usluga === 'igraonica' && novi[0].kategorija === 'marketing' && novi[0].status === 'predlozeno', 'pravilo dobavljača vrijedi za novu stavku, koja i dalje čeka potvrdu');
+const dvije = await pripremiStavke('2026-05', [1, 2].map(() => ({ izvor: 'ziro', datum: '2026-05-02', dobavljac: 'HPB', iznos: 0.35, kategorija: 'banka' })));
+await E.DB.batch(upisStavki(E, 't1', [...dvije, ...dvije], 'x'));
+ok(db.prepare("SELECT COUNT(*) AS n FROM troskovi_stavke WHERE mjesec = '2026-05'").get().n === 2, 'dvije iste naknade ostaju dvije, a ponovni upis ih ne udvostručuje');
+
+db.prepare(`INSERT INTO parra_ponude (tenant_id, id, broj, status, datum_ponude, isporuka_od, isporuka_do, iznos, valuta, stavke_json, racuni_json, placeno, za_platiti, sinkronizirano)
+  VALUES ('t1', 1, '1-1-1', 'Accepted', '2026-04-01', '2026-04-20', '2026-04-20', 120, 'EUR', ?, ?, 120, 120, '2026-12-08T00:00:00Z')`)
+  .run(JSON.stringify([{ naziv: 'Soft play igraonica', kolicina: 1, jedinica: 'kom' }]), JSON.stringify([{ id: 1, broj: 'R', status: 'Issued' }]));
+d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'))).detalji;
+ok(d.poUsluzi.igraonica.naplaceno === 120 && d.poUsluzi.igraonica.razlika === 90, `naplaćeno po usluzi i razlika (${JSON.stringify(d.poUsluzi.igraonica)})`);
 
 prijepis = { ...travanj(), mjesec: '2026-05', stanje_pocetak: 100, stanje_kraj: 600, transakcije: [t('uplata', 0, 500, 999)] };
 r = await salji({ mjesec: '2026-05' });

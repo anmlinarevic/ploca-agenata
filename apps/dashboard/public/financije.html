@@ -25,7 +25,9 @@
 table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tablica th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); padding: 8px 10px; border-bottom: 1px solid var(--line-strong); }
 .tablica td { padding: 10px; border-bottom: 1px solid var(--line); }
-.tablica .br { text-align: right; font-variant-numeric: tabular-nums; }
+.tablica .br { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tablica select { border: 1px solid var(--line-strong); border-radius: 3px; background: var(--white); padding: 4px 6px; font-size: 13px; max-width: 160px; }
+.tablica .radnje { display: flex; gap: 6px; justify-content: flex-end; }
 </style>
 
 <header class="zaglavlje">
@@ -70,6 +72,26 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
     <div class="tablica-omot" id="ziro"></div>
     <p class="napomena" id="ziro-napomena"></p>
   </section>
+  <section class="kartica okvir" aria-labelledby="h-prij" id="okvir-prijedlozi" hidden>
+    <div class="okvir-glava"><div><h2 id="h-prij">Čeka tvoju potvrdu</h2><span class="sitno">Isplate s osobnog računa koje bi mogle biti trošak obrta. Odbijene se brišu.</span></div></div>
+    <div class="tablica-omot" id="prijedlozi"></div>
+  </section>
+  <p class="poruka" id="trosak-poruka" role="status"></p>
+  <div class="mreza-2">
+    <section class="kartica okvir" aria-labelledby="h-kat">
+      <div class="okvir-glava"><div><h2 id="h-kat">Troškovi po kategorijama</h2><span class="sitno">Od otvaranja obrta, žiro račun i potvrđeno s osobnog.</span></div></div>
+      <div class="tablica-omot" id="kategorije"></div>
+    </section>
+    <section class="kartica okvir" aria-labelledby="h-rez">
+      <div class="okvir-glava"><div><h2 id="h-rez">Po usluzi: naplaćeno i troškovi</h2><span class="sitno">Naplaćeno iz Parre po isporuci, troškovi po datumu plaćanja.</span></div></div>
+      <div class="tablica-omot" id="rezultat"></div>
+    </section>
+  </div>
+  <section class="kartica okvir" aria-labelledby="h-st">
+    <div class="okvir-glava"><div><h2 id="h-st">Stavke troškova</h2><span class="sitno">Promjena vrijedi i za buduće stavke istog dobavljača.</span></div></div>
+    <div class="tablica-omot" id="stavke"></div>
+    <p class="napomena" id="dobavljaci"></p>
+  </section>
 </main>
 
 <script src="zajednicko.js"></script>
@@ -84,7 +106,56 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
   function kpi(n, b, o, izvor, pozor) { return '<div class="kartica kpi' + (pozor ? ' pozor' : '') + '"><span class="naziv">' + n + '</span><span class="broj">' + b + '</span><span class="opis">' + o + '</span>' + (izvor ? '<span class="izvor">' + izvor + '</span>' : '') + '</div>'; }
   function mjesecHr(m) { return MJ[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '.'; }
   var poslovanje = null, brojac = 0;
-  var KAT = { materijal: 'materijal', dostava: 'dostava', pretplate: 'pretplate i alati', banka: 'bankovne naknade', drzava: 'davanja državi', ostalo: 'ostalo' };
+  var KAT = { materijal: 'materijal', dostava: 'ambalaža i dostava', oprema: 'oprema', marketing: 'marketing', pretplate: 'pretplate i alati', prijevoz: 'prijevoz', drzava: 'davanja državi', banka: 'bankovne naknade', ostalo: 'ostalo' };
+  var USL = { sivanje: 'šivanje', igraonica: 'igraonica', zajednicko: 'zajedničko' };
+  var zadnjiPodaci = null;
+
+  function izbor(mapa, odabrano, polje, id, opis) {
+    return '<select data-id="' + esc(id) + '" data-polje="' + polje + '" aria-label="' + esc(opis) + '">' + Object.keys(mapa).map(function (k) { return '<option value="' + k + '"' + (k === odabrano ? ' selected' : '') + '>' + mapa[k] + '</option>'; }).join('') + '</select>';
+  }
+  function redStavke(s, prijedlog) {
+    return '<tr><td>' + (s.datum ? P.datum(s.datum) : esc(mjesecHr(s.mjesec))) + '</td><td>' + esc(s.dobavljac) + (!prijedlog && s.izvor === 'privatno' ? ' <span class="chip neutral">privatno plaćeno</span>' : '') + '</td><td class="br">' + eur(s.iznos) + '</td>' +
+      '<td>' + izbor(KAT, s.kategorija, 'kategorija', s.id, 'Kategorija za ' + s.dobavljac) + '</td><td>' + izbor(USL, s.usluga, 'usluga', s.id, 'Usluga za ' + s.dobavljac) + '</td>' +
+      (prijedlog ? '<td><div class="radnje"><button type="button" class="btn malo glavni" data-id="' + esc(s.id) + '" data-status="potvrdjeno">Trošak obrta</button><button type="button" class="btn malo" data-id="' + esc(s.id) + '" data-status="odbijeno">Privatno</button></div></td>' : '') + '</tr>';
+  }
+  var ZAGLAVLJE = '<table class="tablica"><thead><tr><th>Datum</th><th>Dobavljač</th><th class="br">Iznos</th><th>Kategorija</th><th>Usluga</th>';
+
+  function crtajDetalje(f) {
+    var d = f.detalji;
+    $('#okvir-prijedlozi').hidden = !d.prijedlozi.length;
+    $('#prijedlozi').innerHTML = d.prijedlozi.length ? ZAGLAVLJE + '<th></th></tr></thead><tbody>' + d.prijedlozi.map(function (s) { return redStavke(s, true); }).join('') + '</tbody></table>' : '';
+    var kat = Object.keys(d.poKategoriji).sort(function (a, b) { return d.poKategoriji[b] - d.poKategoriji[a]; });
+    $('#kategorije').innerHTML = kat.length ? '<table class="tablica"><thead><tr><th>Kategorija</th><th class="br">Iznos</th><th class="br">Udio</th></tr></thead><tbody>' +
+      kat.map(function (k) { return '<tr><td>' + (KAT[k] || esc(k)) + '</td><td class="br">' + eur(d.poKategoriji[k]) + '</td><td class="br">' + Math.round(d.poKategoriji[k] / d.ukupno * 100) + ' %</td></tr>'; }).join('') +
+      '<tr><td><b>Ukupno</b></td><td class="br"><b>' + eur(d.ukupno) + '</b></td><td class="br sitno">' + (d.privatno ? 'od toga privatno plaćeno ' + eur(d.privatno) : '') + '</td></tr></tbody></table>' : '<p class="prazno">Još nema stavki.</p>';
+    $('#rezultat').innerHTML = '<table class="tablica"><thead><tr><th>Usluga</th><th class="br">Naplaćeno</th><th class="br">Troškovi</th><th class="br">Razlika</th></tr></thead><tbody>' +
+      ['sivanje', 'igraonica', 'zajednicko'].map(function (u) { var x = d.poUsluzi[u]; return '<tr><td>' + USL[u] + '</td><td class="br">' + (u === 'zajednicko' ? '–' : eur(x.naplaceno)) + '</td><td class="br">' + eur(x.troskovi) + '</td><td class="br">' + eur(x.razlika) + '</td></tr>'; }).join('') + '</tbody></table>';
+    $('#stavke').innerHTML = d.stavke.length ? ZAGLAVLJE + '</tr></thead><tbody>' + d.stavke.map(function (s) { return redStavke(s, false); }).join('') + '</tbody></table>' : '<p class="prazno">Još nema stavki.</p>';
+    $('#dobavljaci').textContent = d.dobavljaci.length ? 'Najveći dobavljači: ' + d.dobavljaci.slice(0, 5).map(function (x) { return x.naziv + ' ' + eur(x.iznos); }).join(', ') + '.' : '';
+  }
+
+  function spremi(tijelo, fokus) {
+    var poruka = $('#trosak-poruka');
+    P.api('POST', '/api/trosak', tijelo).then(function () { return P.api('GET', '/api/financije'); }).then(function (f) {
+      P.poruka(poruka, 'Spremljeno.', 'ok');
+      crtajDetalje(f);
+      var el = fokus && document.querySelector(fokus); if (el) el.focus();
+    }).catch(function (e) { P.poruka(poruka, e.message, 'greska'); if (zadnjiPodaci) crtajDetalje(zadnjiPodaci); });
+  }
+  document.addEventListener('change', function (e) {
+    var el = e.target.closest('select[data-polje]'); if (!el) return;
+    var t = { id: el.dataset.id, zapamti: true };
+    // Uz promjenu jednog polja pamti se i trenutna vrijednost drugog.
+    el.closest('tr').querySelectorAll('select[data-polje]').forEach(function (s) { t[s.dataset.polje] = s.value; });
+    spremi(t, 'select[data-id="' + el.dataset.id + '"][data-polje="' + el.dataset.polje + '"]');
+  });
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('button[data-status]'); if (!el) return;
+    var t = { id: el.dataset.id, status: el.dataset.status, zapamti: true };
+    el.closest('tr').querySelectorAll('select[data-polje]').forEach(function (s) { t[s.dataset.polje] = s.value; });
+    el.disabled = true;
+    spremi(t);
+  });
 
   function crtajZiro(f) {
     var t = f.ziro, oznaka = $('#ziro-oznaka');
@@ -100,9 +171,8 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
     $('#ziro').innerHTML = '<table class="tablica"><thead><tr><th>Mjesec</th><th class="br">Uplate</th><th class="br">Troškovi</th><th class="br">Štednja</th><th class="br">Privatno</th><th class="br">Stanje na kraju</th></tr></thead><tbody>' +
       redovi.map(function (m) { return '<tr><td>' + esc(mjesecHr(m.mjesec)) + '</td>' + celije(m) + '<td class="br">' + eur(m.stanjeKraj) + '</td></tr>'; }).join('') +
       '<tr><td><b>Ukupno</b></td>' + celije(t).replace(/<td class="br">([^<]*)<\/td>/g, '<td class="br"><b>$1</b></td>') + '<td class="br"><b>' + (t.stanje ? eur(t.stanje.iznos) : '–') + '</b></td></tr></tbody></table>';
-    var kat = Object.keys(t.kategorije).map(function (k) { return (KAT[k] || k) + ' ' + eur(t.kategorije[k]); }).join(', ');
-    $('#ziro-napomena').textContent = 'Uplate minus troškovi: ' + eur(t.rezultat) + '.' + (kat ? ' Troškovi: ' + kat + '.' : '') + ' Štednja ukupno uplaćena: ' + eur(t.stednjaUkupno) + '. ' +
-      'Troškovi plaćeni s drugih računa ovdje nisu.';
+    $('#ziro-napomena').textContent = 'Uplate minus troškovi: ' + eur(t.rezultat) + '. Štednja ukupno uplaćena: ' + eur(t.stednjaUkupno) + '. ' +
+      'Ova tablica je samo žiro račun.';
   }
 
   function crtaj(f, d) {
@@ -129,6 +199,8 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
       }).join('') + '</tbody></table>';
 
     crtajZiro(f);
+    zadnjiPodaci = f;
+    crtajDetalje(f);
 
     var danas = d.danas;
     var lista = (d.ponude || []).filter(function (p) { var kraj = p.isporuka_do || p.isporuka_od; return kraj && kraj < danas && ['prihvacena', 'racun', 'djelomicno'].indexOf(p.stanje) >= 0; })

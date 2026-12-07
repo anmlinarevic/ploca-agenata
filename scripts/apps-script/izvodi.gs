@@ -1,7 +1,8 @@
 /* Google Apps Script u Gmailu u koji banka šalje izvode. Jednom dnevno šalje nove PDF izvode ploči.
  * Postavke projekta → Svojstva skripte: PLOCA_URL (adresa MCP Workera, bez /izvod) i IZVOD_KLJUC.
  * Upute: docs/IZVODI-SPAJANJE.md */
-const UPIT = 'from:e-dokumenti@hpb.hr has:attachment subject:(izvod prometu) newer_than:70d';
+// Izravno od banke (i automatski proslijeđeno) ili ručno proslijeđeno, gdje je banka navedena u tekstu poruke.
+const UPIT = '{from:e-dokumenti@hpb.hr "e-dokumenti@hpb.hr"} has:attachment subject:(izvod prometu) newer_than:70d';
 const OZNAKA = 'ploca-izvod';
 
 /** Pokreni jednom ručno: postavlja dnevno pokretanje. */

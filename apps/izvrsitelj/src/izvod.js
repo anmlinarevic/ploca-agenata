@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { cijene, dodaj, prazanZbroj, usd } from './trosak.js';
 import { SHEMA, uputa, razvrstaj } from '../../../packages/poslovanje/izvod-citanje.js';
 import { datumZagreb } from '../../../packages/poslovanje/index.js';
+import { pripremiStavke, pravilaZakupca, upisStavki } from '../../../packages/poslovanje/troskovi.js';
 
 const MAX_BASE64 = 3 * 1024 * 1024;
 const MJESEC = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -71,7 +72,7 @@ export async function primiIzvod(request, env, { postavke, potroseno }) {
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SHEMA } },
       messages: [{ role: 'user', content: [
         { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } },
-        { type: 'text', text: uputa(p.ziro) },
+        { type: 'text', text: uputa(p.ziro, p.djelatnost) },
       ] }],
       ...(env.FALLBACKS === 'ne' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
     });
@@ -82,15 +83,15 @@ export async function primiIzvod(request, env, { postavke, potroseno }) {
   }
   dodaj(zbroj, odgovor.usage);
 
-  let izvod;
+  let izvod, stavke;
   try {
     if (odgovor.stop_reason !== 'end_turn') throw new Error(`Čitanje je prekinuto (${odgovor.stop_reason}).`);
     const prijepis = JSON.parse(odgovor.content.filter((x) => x.type === 'text').map((x) => x.text).join(''));
-    izvod = razvrstaj(prijepis, p, datumZagreb(new Date()));
+    ({ izvod, stavke } = razvrstaj(prijepis, p, datumZagreb(new Date())));
     if (proba) {
       await kraj('uspjeh', `Proba za ${izvod.mjesec}, ništa nije upisano.`, null);
       const { kategorije_json, ...zbrojevi } = izvod;
-      return json({ status: 'proba', ...zbrojevi, kategorije: JSON.parse(kategorije_json || '{}') });
+      return json({ status: 'proba', ...zbrojevi, kategorije: JSON.parse(kategorije_json || '{}'), stavke });
     }
     if (p.od && izvod.mjesec < p.od) { await kraj('uspjeh', `Mjesec ${izvod.mjesec} je prije početka poslovanja.`, null); return json({ status: 'preskoceno', mjesec: izvod.mjesec }); }
     if (await upisan(env, tenant, izvod.mjesec)) { await kraj('uspjeh', `Mjesec ${izvod.mjesec} je već upisan.`, null); return json({ status: 'vec_upisan', mjesec: izvod.mjesec }); }
@@ -104,7 +105,9 @@ export async function primiIzvod(request, env, { postavke, potroseno }) {
     return json({ status: 'nije_upisan', razlog });
   }
 
+  const redovi = await pripremiStavke(izvod.mjesec, stavke, await pravilaZakupca(env, tenant));
   await env.DB.batch([
+    ...upisStavki(env, tenant, redovi, sada()),
     env.DB.prepare(`INSERT INTO izvodi_mjesecno (tenant_id, mjesec, stanje_pocetak, uplate, troskovi, stednja, privatno, stanje_kraj, kategorije_json, azurirano) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(tenant, izvod.mjesec, izvod.stanje_pocetak, izvod.uplate, izvod.troskovi, izvod.stednja, izvod.privatno, izvod.stanje_kraj, izvod.kategorije_json, sada()),
     env.DB.prepare(`INSERT INTO audit_log (tenant_id, kad, akter, akcija, entitet, entitet_id, poslije_json) VALUES (?, ?, 'izvrsitelj', 'upisi_izvod', 'izvodi_mjesecno', ?, ?)`)

@@ -10,6 +10,7 @@ import { metaPodesena, sinkronizirajMetu, pregledMreza } from '../../../packages
 import { popisRacuna, dodajRacun, ukloniRacun } from '../../../packages/poslovanje/racuni.js';
 import { GreskaTiktoka, zapocniPrijavu, zavrsiPrijavu, sinkronizirajTiktok, odspojiTiktok } from '../../../packages/poslovanje/tiktok.js';
 import { pregledFinancija } from '../../../packages/poslovanje/financije.js';
+import { urediStavku } from '../../../packages/poslovanje/troskovi.js';
 import { pregledProdaje } from '../../../packages/poslovanje/prodaja.js';
 import { gscPodesen, sinkronizirajGsc, pregledWeba } from '../../../packages/poslovanje/gsc.js';
 
@@ -118,6 +119,11 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
     const q = new URL(request.url).searchParams;
     try { return json(await pregledFinancija(env, tenant, new Date(), { mjeseci: q.get('mjeseci'), od: q.get('od'), do: q.get('do') })); }
     catch (e) { return greska(String(e.message || e), 400); }
+  }
+  if (m === 'POST' && putanja === '/api/trosak') {
+    const r = await urediStavku(env, tenant, body || {}, sada());
+    await env.DB.batch([...r.naredbe, audit(env, u, tenant, 'trosak_uredi', 'troskovi_stavke', String(body.id), r.prije, r.poslije)]);
+    return json({ ok: true });
   }
   if (m === 'GET' && putanja === '/api/prodaja') {
     const q = new URL(request.url).searchParams;
