@@ -58,7 +58,7 @@
         !pa || !pa.spojeno ? 'neutral' : pa.greska ? 'kriticno' : 'ok', !pa || !pa.spojeno ? 'nije spojeno' : pa.greska ? 'greška' : 'spojeno') +
       red('Meta: Instagram i Facebook', 'objave, doseg, publika · svakih 6 sati' + (me && me.zadnjeUspjesno ? ' · zadnje ' + esc(vrijeme(me.zadnjeUspjesno)) : '') + (me && me.greska ? ' · ' + esc(me.greska) : ''),
         !me || !me.spojeno ? 'neutral' : me.greska ? 'kriticno' : 'ok', !me || !me.spojeno ? 'nije spojeno' : me.greska ? 'greška' : 'spojeno') +
-      red('Izvodi žiro računa', 'mjesečni zbrojevi, upisuju se iz Claude Codea · ploča nema pristup pošti' + (iz && iz.spojeno ? ' · zadnji ' + esc(iz.zadnjiMjesec.slice(5) + '/' + iz.zadnjiMjesec.slice(0, 4)) : ''),
+      red('Izvodi žiro računa', 'mjesečni zbrojevi · Google skripta šalje PDF kad stigne · PDF se ne sprema' + (iz && iz.spojeno ? ' · zadnji ' + esc(iz.zadnjiMjesec.slice(5) + '/' + iz.zadnjiMjesec.slice(0, 4)) : ''),
         iz && iz.spojeno ? 'ok' : 'neutral', iz && iz.spojeno ? 'upisano' : 'nije upisano') +
       red('Gmail', 'broj i vrsta upita, ulazni računi · bez odgovaranja', 'neutral', 'faza D') +
       red('Google Search Console', 'klikovi, upiti, pozicije i indeksiranje · jednom dnevno' + (gs && gs.zadnjeUspjesno ? ' · zadnje ' + esc(vrijeme(gs.zadnjeUspjesno)) : '') + (gs && gs.greska ? ' · ' + esc(gs.greska) : ''),

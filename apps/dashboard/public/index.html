@@ -1405,7 +1405,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       return '<div class="kartica agent-k' + (a.vrsta === 'planiran' ? ' planiran' : '') + '"><div class="red">' + tocka(a.id) + '<div style="min-width:0;display:flex;flex-direction:column"><b style="font-weight:600">' + esc(a.naziv) + '</b><span class="sitno">' + esc(a.odjeli.map(nazivOdjela).join(', ')) + '</span></div>' +
         '<span class="chip ' + v[1] + '" style="margin-left:auto">' + v[0] + '</span></div><span class="sitno" style="color:var(--ink-mid);font-size:13.5px">' + esc(a.opis) + '</span>' +
         '<div class="dno"><span>' + (a.vrsta === 'ai' ? (t ? esc(usd(t.usd)) + ' · ' + t.pokretanja + ' pokretanja ovaj mjesec' : 'ovaj mjesec bez pokretanja') : a.vrsta === 'pravila' ? 'bez troška' : 'još ne radi') + '</span>' +
-        (a.vrsta === 'ai' ? '<span>upute: packages/agenti/' + esc(a.id) + '.md</span>' : '') + '</div></div>';
+        (a.vrsta === 'ai' && !a.bezUputa ? '<span>upute: packages/agenti/' + esc(a.id) + '.md</span>' : '') + '</div></div>';
     }).join('');
     var odjeli = [{ id: 'uprava', naziv: 'Uprava' }].concat(window.PL.ODJELI);
     $('#agenti-odjeli').innerHTML = '<table class="tablica matrica" style="min-width:620px"><thead><tr><th>Agent</th>' + odjeli.map(function (o) { return '<th>' + esc(o.naziv) + '</th>'; }).join('') + '</tr></thead><tbody>' +
