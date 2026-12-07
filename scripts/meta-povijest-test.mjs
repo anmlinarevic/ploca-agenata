@@ -2,7 +2,7 @@
 // Bez wranglera: prave migracije na SQLite bazi i lažna Meta. Upotreba: node scripts/meta-povijest-test.mjs
 import { d1, nova } from './d1-sqlite.mjs';
 import { laznaMeta, vrijednostDana } from './lazna-meta.mjs';
-import { sinkronizirajMetu, pregledMreza, razdobljeMreza, danIzKrajaDana } from '../packages/poslovanje/meta.js';
+import { sinkronizirajMetu, pregledMreza, razdobljeMreza, danIzKrajaDana, savjetZaStranicu } from '../packages/poslovanje/meta.js';
 import { dodajRacun, popisRacuna } from '../packages/poslovanje/racuni.js';
 
 let pali = 0;
@@ -118,7 +118,23 @@ s = await sinkronizirajMetu(E3, 't1', { fetchFn: m3.fetchFn, sada: () => kasnije
 const posle = await popisRacuna(E3.DB, 't1');
 const bez = posle.filter((x) => x.stranicaId === '556222'), sa = posle.filter((x) => x.stranicaId === '555111');
 ok(bez.length === 2 && sa.length === 2, `obje stranice imaju Facebook i Instagram račun (${bez.length} + ${sa.length})`);
-ok(!s.ok && /dodijeli stranicu/.test(s.greska) && /Meta: \(#10\)/.test(s.greska), `greška kaže što napraviti i Metinu poruku (${s.greska.slice(0, 60)}…)`);
-ok(bez.every((x) => x.status === 'greska'), 'stranica bez dozvole i njezin Instagram imaju grešku');
+ok(!s.ok && /Meta \(#10\): \(#10\) Application does not have permission/.test(s.greska), `greška nosi Metin kod i poruku (${s.greska.slice(0, 80)}…)`);
+ok(/vidi samo: Piccolini Play\. Ovu stranicu i njezin Instagram dodijeli/.test(s.greska) && /„Ploča čitanje”/.test(s.greska), `greška kaže koje stranice token vidi i što napraviti (${s.greska.slice(-160)})`);
+ok(bez.every((x) => x.status === 'greska' && x.greska === s.greska), 'stranica bez dozvole i njezin Instagram imaju tu grešku');
 ok(sa.every((x) => x.status === 'spojeno' && x.zadnje === kasnije.toISOString()), 'druga stranica se u istom krugu osvježila (greška dozvole ne prekida krug)');
+
+// ---- obje stranice bez dozvole i tokenu fali dozvola: svaka stranica svoja greška, provjera tokena samo jednom po krugu ----
+m3.stanje.bezDozvole.add('555111'); m3.stanje.odbijeneDozvole.add('instagram_manage_insights');
+const jos = new Date(kasnije.getTime() + 6 * 3600000), zahtjevaPrije = m3.stanje.zahtjeva;
+s = await sinkronizirajMetu(E3, 't1', { fetchFn: m3.fetchFn, sada: () => jos });
+const obje = (await popisRacuna(E3.DB, 't1')).filter((x) => x.stranicaId);
+ok(obje.every((x) => x.status === 'greska' && x.zadnje === jos.toISOString()), 'obje stranice obrađene u istom krugu, obje s greškom');
+ok(obje.every((x) => /nedostaju dozvole: instagram_manage_insights/.test(x.greska) && /ne vidi nijednu stranicu/.test(x.greska)), `greška kaže koja dozvola fali i da token ne vidi stranice (${obje[0].greska.slice(-200)})`);
+ok(m3.stanje.zahtjeva - zahtjevaPrije === 2 + 3, `po jedan zahtjev po stranici + 3 za provjeru tokena (${m3.stanje.zahtjeva - zahtjevaPrije})`);
+
+// ---- savjet kad je stranica dodijeljena bez prava na uvide, i kad provjera tokena ne uspije ----
+ok(/bez prava na uvide \(ima: CREATE_CONTENT\)/.test(savjetZaStranicu({ korisnik: 'X', nedostaje: [], stranice: [{ id: '1', ime: 'A', zadaci: ['CREATE_CONTENT'] }] }, '1')), 'stranica bez ANALYZE');
+ok(savjetZaStranicu({ korisnik: 'X', nedostaje: [], stranice: [{ id: '1', ime: 'A', zadaci: null }] }, '1').startsWith('Stranica je dodijeljena'), 'bez popisa zadataka nema lažne tvrdnje o uvidima');
+ok(/Provjera tokena nije uspjela: Meta ne prihvaća/.test(savjetZaStranicu({ greska: 'Meta ne prihvaća token' }, '1')), 'neuspjela provjera tokena');
+m3.stanje.bezDozvole.clear(); m3.stanje.odbijeneDozvole.clear();
 console.log(pali ? `\n${pali} provjera nije prošlo` : '\nSve provjere su prošle');

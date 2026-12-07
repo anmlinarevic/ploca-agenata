@@ -17,7 +17,8 @@ export function laznaMeta() {
     556222: { ime: 'Piccolini Šivanje', fol: 310, igId: '778', igIme: 'piccolini.sivanje', igFol: 1912, token: 'str-556', skala: 2 },
   };
   // bezDozvole: id-jevi stranica koje nisu dodijeljene korisniku sustava (Meta za njih i njihov Instagram vraća #10).
-  const stanje = { istekao: false, nepostojeca: new Set(), bezViewsDnevno: false, bezDozvole: new Set(), zahtjeva: 0 };
+  // odbijeneDozvole: dozvole koje token nema (me/permissions ih vraća kao declined); korisnik: ime korisnika sustava (me).
+  const stanje = { istekao: false, nepostojeca: new Set(), bezViewsDnevno: false, bezDozvole: new Set(), odbijeneDozvole: new Set(), korisnik: 'Ploča čitanje', zahtjeva: 0 };
   const kad = (dana) => new Date(Date.now() - dana * 86400000).toISOString().replace('.000Z', '+0000');
   const odg = (status, tijelo) => ({ ok: status < 400, status, json: async () => tijelo });
   const greska = (status, code, message) => odg(status, { error: { message, code } });
@@ -26,6 +27,14 @@ export function laznaMeta() {
     const u = new URL(url), put = u.pathname.replace(/^\/v25\.0\//, ''), auth = opts.headers?.authorization;
     const metrike = (u.searchParams.get('metric') || '').split(',').filter(Boolean);
     if (stanje.istekao) return greska(400, 190, 'Error validating access token: Session has expired.');
+    // Korisnik sustava čiji je token: tko je, koje dozvole ima i koje su mu stranice dodijeljene (bez straničnih tokena kad su polja navedena).
+    if (put === 'me') return odg(200, { id: '9001', name: stanje.korisnik });
+    if (put === 'me/permissions') return odg(200, { data: ['pages_show_list', 'pages_read_engagement', 'read_insights', 'instagram_basic', 'instagram_manage_insights', 'business_management']
+      .map((p) => ({ permission: p, status: stanje.odbijeneDozvole.has(p) ? 'declined' : 'granted' })) });
+    if (put === 'me/accounts') {
+      if (!/\btasks\b/.test(u.searchParams.get('fields') || '')) return greska(400, 100, 'test: polja nisu navedena');
+      return odg(200, { data: Object.entries(stranice).filter(([id]) => !stanje.bezDozvole.has(id)).map(([id, s]) => ({ id, name: s.ime, tasks: ['ANALYZE', 'ADVERTISE', 'CREATE_CONTENT', 'MODERATE', 'MANAGE'] })) });
+    }
     const objekt = put.split('/')[0].split('_')[0];
     if ([...stanje.bezDozvole].some((id) => objekt === id || objekt === stranice[id]?.igId || objekt.startsWith(stranice[id]?.igId ?? '-')))
       return greska(400, 10, '(#10) Application does not have permission for this action');

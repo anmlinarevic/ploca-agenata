@@ -60,7 +60,7 @@ Zatim na ploči otvori **Mreže** i klikni **Osvježi s Instagrama i Facebooka**
 Poruka se vidi na Mrežama ispod naslova:
 
 - „Meta ne prihvaća token”: token je istekao ili je opozvan. Napravi novi (korak 3) i ponovno upiši `META_TOKEN`.
-- „Token ne može čitati ovu stranicu”: stranica (ili njezin Instagram) nije dodijeljena korisniku sustava čiji je token na ploči, ili u koraku 3 nije označena neka dozvola. Uz grešku je Metina poruka. Greška ostaje na toj stranici; ostale se osvježavaju dalje. Ako zamijeniš token (npr. novi korisnik sustava), svim stranicama koje su već na ploči dodijeli imovinu i tom korisniku.
+- „Token ne može čitati ovu stranicu”: stranica (ili njezin Instagram) nije dodijeljena korisniku sustava čiji je token na ploči, ili u koraku 3 nije označena neka dozvola. Uz grešku je Metina poruka (s kodom), a ploča tada provjeri i sam token (`me`, `me/permissions`, `me/accounts`, 3 zahtjeva jednom po krugu) i napiše kojeg korisnika sustava token predstavlja, koje mu dozvole fale i koje stranice vidi. Greška ostaje na toj stranici; ostale se osvježavaju dalje. Ako zamijeniš token (npr. novi korisnik sustava), svim stranicama koje su već na ploči dodijeli imovinu i tom korisniku.
 - „Meta ne nalazi tu Facebook stranicu”: krivi id u `META_STRANICA`.
 - „Facebook stranica nema povezan Instagram”: korak 1.
 - Neke brojke Meta daje tek od **100 pratitelja** (uvidi stranice, demografija). Do tada su ta polja prazna.
