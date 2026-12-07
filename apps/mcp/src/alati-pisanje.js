@@ -3,6 +3,9 @@
  * - svaka promjena ide u istom D1 batchu kao i red u audit_log;
  * - NEMA alata za odobravanje/odbijanje odluka, pisanje u `tjedni` ni brisanje: to radi samo čovjek. */
 
+import { KATEGORIJE, provjeriIzvod, izvodIzReda } from '../../../packages/poslovanje/izvodi.js';
+import { datumZagreb } from '../../../packages/poslovanje/index.js';
+
 export const AGENTI = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'materijal'];
 // Agenti koje izvršitelj zna pokrenuti (isti popis kao packages/agenti/index.js, bez koordinatora).
 export const IZVRSNI = ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar'];
@@ -219,6 +222,32 @@ export const PISANJE = [
         nadzor(env, ctx, 'upisi_mjesecno', 'mjesecno', a.mjesec, stari ?? null, n),
       ]);
       return { mjesec: a.mjesec, ...n };
+    },
+  },
+  {
+    name: 'upisi_izvod',
+    description: 'Mjesečni zbrojevi s izvoda ŽIRO računa obrta (EUR). Upisuje se samo ono što piše na izvodu, nikad procjena, IBAN, ime ni pojedinačna transakcija. '
+      + 'Štednja = isplate s „Genius” u opisu; privatno = samo prijenosi na vlasnikov tekući račun; troskovi = sve ostalo. '
+      + 'Mora vrijediti stanjePocetak + uplate - troskovi - stednja - privatno = stanjeKraj. Ponovni upis mjeseca zamjenjuje stari. Samo koordinator.',
+    inputSchema: s({
+      mjesec: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' },
+      stanjePocetak: { type: 'number' }, uplate: { type: 'number' }, troskovi: { type: 'number' }, stednja: { type: 'number' }, privatno: { type: 'number' }, stanjeKraj: { type: 'number' },
+      kategorije: { type: 'object', description: `Troškovi po skupinama (${KATEGORIJE.join(', ')}); zbroj mora biti jednak troskovi.`,
+        properties: Object.fromEntries(KATEGORIJE.map((k) => [k, { type: 'number' }])), additionalProperties: false },
+    }, ['mjesec', 'stanjePocetak', 'uplate', 'troskovi', 'stednja', 'privatno', 'stanjeKraj']),
+    run: async (a, ctx, env) => {
+      if (!jeKoordinator(ctx)) throw new Error('Izvode upisuje samo koordinator');
+      const n = provjeriIzvod(a, datumZagreb(new Date()));
+      const stari = await jedan(env, `SELECT * FROM izvodi_mjesecno WHERE tenant_id = ? AND mjesec = ?`, ctx.tenantId, n.mjesec);
+      const red = { ...n, azurirano: sada() };
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT OR REPLACE INTO izvodi_mjesecno (tenant_id, mjesec, stanje_pocetak, uplate, troskovi, stednja, privatno, stanje_kraj, kategorije_json, azurirano)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).bind(ctx.tenantId, red.mjesec, red.stanje_pocetak, red.uplate, red.troskovi, red.stednja, red.privatno, red.stanje_kraj, red.kategorije_json, red.azurirano),
+        nadzor(env, ctx, 'upisi_izvod', 'izvodi_mjesecno', red.mjesec, stari ?? null, red),
+      ]);
+      return { ...izvodIzReda(red), zamijenjen: !!stari };
     },
   },
   {

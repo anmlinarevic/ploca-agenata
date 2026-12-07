@@ -188,7 +188,10 @@ async function financije(a, { tenantId }, env) {
   return {
     ...p,
     napomena: 'Prihod je zbroj prihvaćenih ponuda iz Parre po mjesecu isporuke (EUR); naplaceno je stvarno uplaćeno. `agenti` je trošak AI agenata u USD. '
-      + 'Troškovi obrta (materijal, izvodi banke) još nisu spojeni, pa se dobit i marža ne mogu izračunati: ne procjenjuj ih.',
+      + (p.troskovi.spojeno
+        ? '`troskovi` i `mjeseci[].izvod` su zbrojevi s izvoda žiro računa po datumu uplate; `rezultat` je uplate minus troškovi. Štednja i privatne isplate nisu trošak. '
+          + 'Za mjesece u `nedostaju` i za troškove plaćene izvan žiro računa podataka nema: ne procjenjuj ih. Marža po usluzi se ne može izračunati.'
+        : 'Troškovi obrta (izvodi banke) još nisu upisani, pa se dobit i marža ne mogu izračunati: ne procjenjuj ih.'),
   };
 }
 
@@ -236,7 +239,7 @@ export const POSLOVANJE = [
   {
     name: 'dohvati_financije',
     description: 'Financije (isto kao stranica Financije): prihod i naplaćeno po mjesecu isporuke (šivanje i igraonica), ponude koje čekaju uplatu, '
-      + 'isporučeno bez računa, trošak AI agenata i usporedba s prethodnim razdobljem. Troškovi obrta još nisu spojeni. Zadano zadnjih 6 mjeseci.',
+      + 'isporučeno bez računa, trošak AI agenata, usporedba s prethodnim razdobljem i zbrojevi s izvoda žiro računa (troškovi, štednja, privatne isplate, stanje). Zadano zadnjih 6 mjeseci.',
     inputSchema: {
       type: 'object',
       properties: {

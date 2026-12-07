@@ -50,4 +50,4 @@ Hrvatski s ispravnim dijakriticima i navodnicima („…”). Kupce se oslovljav
   TikTok brojki još nema.
 - `dohvati_web`: Google Search Console (2–3 dana kašnjenja).
 - `dohvati_prodaju`: upiti se upisuju ručno po tjednu, pa 0 može značiti da nisu upisani; ponude su iz programa za račune.
-- `dohvati_financije`: prihod po mjesecu isporuke; troškovi obrta još nisu spojeni, pa se dobit i marža ne računaju.
+- `dohvati_financije`: prihod po mjesecu isporuke i, kad su izvodi upisani, troškovi, štednja i stanje žiro računa po datumu uplate. Mjeseci bez izvoda se ne procjenjuju, a marža po usluzi se ne računa.
