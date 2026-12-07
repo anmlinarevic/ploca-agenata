@@ -28,6 +28,7 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tablica .br { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tablica select { border: 1px solid var(--line-strong); border-radius: 3px; background: var(--white); padding: 4px 6px; font-size: 13px; max-width: 160px; }
 .tablica .radnje { display: flex; gap: 6px; justify-content: flex-end; }
+.napomena:empty { display: none; }
 </style>
 
 <header class="zaglavlje">
@@ -166,15 +167,20 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
       return;
     }
     if (t.nedostaju.length) { oznaka.hidden = false; oznaka.textContent = 'nedostaje: ' + t.nedostaju.map(mjesecHr).join(', '); }
-    var redovi = f.mjeseci.filter(function (m) { return m.izvod; }).map(function (m) { return m.izvod; });
+    // Svaki mjesec razdoblja od prvog izvoda; mjesec bez izvoda kaže zašto je prazan.
+    var redovi = f.mjeseci.filter(function (m) { return m.mjesec >= t.prviMjesec; });
+    var tekuci = f.danas.slice(0, 7);
     var celije = function (x) { return '<td class="br">' + eur(x.uplate) + '</td><td class="br">' + eur(x.troskovi) + '</td><td class="br">' + eur(x.stednja) + '</td><td class="br">' + eur(x.privatno) + '</td>'; };
     if (!redovi.length) {
-      $('#ziro').innerHTML = '<p class="prazno">Za odabrano razdoblje nema upisanih izvoda.</p>';
+      $('#ziro').innerHTML = '<p class="prazno">Odabrano razdoblje je prije prvog izvoda.</p>';
       $('#ziro-napomena').textContent = '';
       return;
     }
     $('#ziro').innerHTML = '<table class="tablica"><thead><tr><th>Mjesec</th><th class="br">Uplate</th><th class="br">Troškovi</th><th class="br">Štednja</th><th class="br">Privatno</th><th class="br">Stanje na kraju</th></tr></thead><tbody>' +
-      redovi.map(function (m) { return '<tr><td>' + esc(mjesecHr(m.mjesec)) + '</td>' + celije(m) + '<td class="br">' + eur(m.stanjeKraj) + '</td></tr>'; }).join('') +
+      redovi.map(function (m) {
+        return '<tr><td>' + esc(mjesecHr(m.mjesec)) + '</td>' + (m.izvod ? celije(m.izvod) + '<td class="br">' + eur(m.izvod.stanjeKraj) + '</td>'
+          : '<td colspan="5" class="sitno">' + (m.mjesec === tekuci ? 'mjesec još traje' : 'izvod još nije upisan') + '</td>') + '</tr>';
+      }).join('') +
       '<tr><td><b>Ukupno</b></td>' + celije(t).replace(/<td class="br">([^<]*)<\/td>/g, '<td class="br"><b>$1</b></td>') + '<td class="br"><b>' + (t.stanje ? eur(t.stanje.iznos) : '–') + '</b></td></tr></tbody></table>';
     $('#ziro-napomena').textContent = 'Uplate minus troškovi: ' + eur(t.rezultat) + '. Štednja ukupno do kraja razdoblja: ' + eur(t.stednjaUkupno) + '. ' +
       'Ova tablica je samo žiro račun.';
