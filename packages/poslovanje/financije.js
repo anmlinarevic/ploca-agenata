@@ -79,20 +79,12 @@ const zbrojiRedove = (redovi) => ({
   agenti: zaokruzi(redovi.reduce((s, m) => s + m.agenti, 0)), ponuda: redovi.reduce((s, m) => s + m.ponuda, 0),
 });
 
-/** Žiro račun od prvog upisanog izvoda (otvaranja obrta), neovisno o odabranom razdoblju. */
-function ziroOdPocetka(izvodi, danas) {
-  const redovi = [...izvodi].sort((a, b) => (a.mjesec < b.mjesec ? -1 : 1));
-  if (!redovi.length) return zbrojIzvoda([], [], danas);
-  const od = redovi[0].mjesec;
-  return { ...zbrojIzvoda(redovi, popisMjeseci(od, razlikaMjeseci(od, danas.slice(0, 7)) + 1), danas), od, redovi };
-}
-
-/** Naplaćeno iz Parre po usluzi, za isporuke od prvog mjeseca s izvodom do tekućeg. */
-function naplacenoPoUsluzi(ponude, od, danas) {
+/** Naplaćeno iz Parre po usluzi, za isporuke u mjesecima razdoblja. */
+function naplacenoPoUsluzi(ponude, lista) {
   const z = { sivanje: 0, igraonica: 0 };
   for (const p of ponude) {
     const m = (p.isporuka_od || '').slice(0, 7);
-    if (PRIHOD.includes(p.stanje) && od && m >= od && m <= danas.slice(0, 7)) z[p.usluga === 'igraonica' ? 'igraonica' : 'sivanje'] += p.placeno || 0;
+    if (PRIHOD.includes(p.stanje) && lista.includes(m)) z[p.usluga === 'igraonica' ? 'igraonica' : 'sivanje'] += p.placeno || 0;
   }
   return z;
 }
@@ -121,7 +113,6 @@ export async function pregledFinancija(env, tenant, sada = new Date(), upit = {}
     prviMjesec,
     parra: sink ? { spojeno: true, zadnjeUspjesno: sink.zadnje_uspjesno, greska: sink.greska } : { spojeno: false },
     troskovi: zbrojIzvoda(izvodi, popisMjeseci(r.od, r.n), danas),
-    ziro: ziroOdPocetka(izvodi, danas),
-    detalji: pregledTroskova(stavke, naplacenoPoUsluzi(ponude, [...izvodi.map((x) => x.mjesec), ...stavke.map((x) => x.mjesec)].sort()[0], danas)),
+    detalji: pregledTroskova(stavke, naplacenoPoUsluzi(ponude, popisMjeseci(r.od, r.n)), popisMjeseci(r.od, r.n)),
   };
 }

@@ -59,7 +59,7 @@ const prije = zahtjevi.length;
 ok((await salji({ mjesec: '2026-04' })).status === 'vec_upisan' && zahtjevi.length === prije, 'već upisan mjesec: bez troška');
 
 // ---- stavke troškova ----
-let d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'))).detalji;
+let d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'), { od: '2026-03', do: '2026-12' })).detalji;
 ok(d.stavke.length === 3 && d.ukupno === 70 && d.ziro === 70 && d.privatno === 0, `troškovi sa žiro računa kao stavke (${d.ukupno})`);
 ok(d.prijedlozi.length === 2 && d.prijedlozi.some((x) => x.kategorija === 'marketing'), 'prijedlozi s osobnog računa čekaju potvrdu i ne zbrajaju se');
 ok(!d.stavke.some((x) => /HRd{10}/.test(x.dobavljac)), 'dobavljač bez IBAN-a');
@@ -70,7 +70,7 @@ const odb = await uredi({ id: trgovina.id, status: 'odbijeno' });
 ok(!JSON.stringify([odb.prije, odb.poslije]).includes('trgovina'), 'u dnevnik izmjena ne ide dobavljač');
 const red2 = db.prepare('SELECT * FROM troskovi_stavke WHERE id = ?').get(trgovina.id);
 ok(red2.dobavljac === null && red2.iznos === null && red2.datum === null, 'odbijena stavka gubi naziv, iznos i datum');
-d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'))).detalji;
+d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'), { od: '2026-03', do: '2026-12' })).detalji;
 ok(d.ukupno === 100 && d.privatno === 30 && d.poUsluzi.igraonica.troskovi === 30 && d.prijedlozi.length === 0, 'potvrđeno ulazi u zbroj i po usluzi');
 const ziro = d.stavke.find((x) => x.izvor === 'ziro');
 await urediStavku(E, 't1', { id: ziro.id, status: 'odbijeno' }, 'x').then(() => ok(false, 'žiro stavka se ne odbija'), (e) => ok(/osobnog računa/.test(e.message), 'stavka sa žiro računa se ne može odbiti'));
@@ -84,8 +84,11 @@ ok(db.prepare("SELECT COUNT(*) AS n FROM troskovi_stavke WHERE mjesec = '2026-05
 db.prepare(`INSERT INTO parra_ponude (tenant_id, id, broj, status, datum_ponude, isporuka_od, isporuka_do, iznos, valuta, stavke_json, racuni_json, placeno, za_platiti, sinkronizirano)
   VALUES ('t1', 1, '1-1-1', 'Accepted', '2026-04-01', '2026-04-20', '2026-04-20', 120, 'EUR', ?, ?, 120, 120, '2026-12-08T00:00:00Z')`)
   .run(JSON.stringify([{ naziv: 'Soft play igraonica', kolicina: 1, jedinica: 'kom' }]), JSON.stringify([{ id: 1, broj: 'R', status: 'Issued' }]));
-d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'))).detalji;
+d = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'), { od: '2026-03', do: '2026-12' })).detalji;
 ok(d.poUsluzi.igraonica.naplaceno === 120 && d.poUsluzi.igraonica.razlika === 90, `naplaćeno po usluzi i razlika (${JSON.stringify(d.poUsluzi.igraonica)})`);
+
+const usko = (await pregledFinancija(E, 't1', new Date('2026-12-08T10:00:00Z'), { od: '2026-06', do: '2026-12' })).detalji;
+ok(usko.ukupno === 0 && usko.stavke.length === 0 && usko.poUsluzi.igraonica.naplaceno === 0, 'razdoblje filtrira stavke i naplaćeno');
 
 prijepis = { ...travanj(), mjesec: '2026-05', stanje_pocetak: 100, stanje_kraj: 600, transakcije: [t('uplata', 0, 500, 999)] };
 r = await salji({ mjesec: '2026-05' });

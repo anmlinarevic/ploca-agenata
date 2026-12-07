@@ -75,9 +75,10 @@ const poKljucu = (lista, kljuc) => {
   return m;
 };
 
-/** Zbrojevi od otvaranja obrta. `prihod`: { sivanje, igraonica } naplaćeno iz Parre za isto razdoblje. */
-export function pregledTroskova(redovi, prihod) {
-  const potvrdjene = redovi.filter((x) => x.status === 'potvrdjeno').sort((a, b) => (`${b.datum || b.mjesec}` > `${a.datum || a.mjesec}` ? 1 : -1));
+/** Zbrojevi za mjesece iz `lista`. `prihod`: { sivanje, igraonica } naplaćeno iz Parre za isto razdoblje.
+ * Prijedlozi koji čekaju potvrdu prikazuju se svi, bez obzira na razdoblje. */
+export function pregledTroskova(redovi, prihod, lista) {
+  const potvrdjene = redovi.filter((x) => x.status === 'potvrdjeno' && lista.includes(x.mjesec)).sort((a, b) => (`${b.datum || b.mjesec}` > `${a.datum || a.mjesec}` ? 1 : -1));
   const prijedlozi = redovi.filter((x) => x.status === 'predlozeno').sort((a, b) => (`${b.datum || b.mjesec}` > `${a.datum || a.mjesec}` ? 1 : -1));
   const poMjesecu = {};
   for (const x of potvrdjene) {
