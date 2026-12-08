@@ -104,6 +104,17 @@ for (const [agent, sto, sati] of [
   ['konkurencija', 'Usporedba cijena: 4 slovenska prodavača i 5 igraonica', 80], ['sadrzaj', 'Plan 40 objava i nacrt vodiča o poklonu za krštenje', 90], ['lokalno', 'Popis 12 sala i restorana, predlošci za recenzije', 92],
 ]) sql.push(`INSERT INTO aktivnost (id, tenant_id, kad, agent, sto) VALUES (${q(id())}, 'piccolini', ${q(prije(sati / 24))}, ${q(agent)}, ${q(sto)});`);
 
+// Izmišljeni upiti za stranicu Upiti.
+const poruka = (nid, mid, od, dana, tekstPoruke, prilozi = []) => sql.push(`INSERT INTO upit_poruke (tenant_id, id, upit_id, od, kad, tekst, prilozi_json) VALUES ('piccolini', ${q(mid)}, ${q(nid)}, ${q(od)}, ${q(prije(dana))}, ${q(tekstPoruke)}, ${q(JSON.stringify(prilozi))});`);
+for (const [nid, ime, usluga, termin, dana] of [['demo-nit-1', 'Ivana Primjer', 'igraonica', D(9), 1], ['demo-nit-2', 'Marko Primjer', 'igraonica', D(12), 8], ['demo-nit-3', 'Petra Primjer', 'sivanje', null, 20]]) {
+  sql.push(`INSERT INTO upiti (tenant_id, id, predmet, usluga, termin, ime, email, telefon, zadnja_aktivnost) VALUES ('piccolini', ${q(nid)}, ${q(usluga === 'igraonica' ? `Upit za igraonicu — ${termin}` : 'Upit za banner — LUCIJA')}, ${q(usluga)}, ${q(termin)}, ${q(ime)}, ${q(`${nid}@primjer.hr`)}, '091 000 0000', ${q(prije(dana))});`);
+  poruka(nid, `${nid}-a`, 'obrazac', dana + 1, 'Poštovani, zanima nas termin i cijena.\nImate li slobodno?');
+}
+poruka('demo-nit-2', 'demo-nit-2-b', 'mi', 8, 'Poštovani,\n\nPonuda je u prilogu.', ['Ponuda_demo.pdf']);
+poruka('demo-nit-3', 'demo-nit-3-b', 'mi', 20, 'Poštovana,\n\nPonuda je u prilogu.', ['Ponuda_demo2.pdf']);
+sql.push(`UPDATE upiti SET oznaka = 'uplaceno', oznaka_kad = ${q(prije(18))} WHERE id = 'demo-nit-3';`);
+sql.push(`INSERT INTO upit_veza (tenant_id, zadnje) VALUES ('piccolini', ${q(new Date().toISOString())});`);
+
 // Zakupac i korisnik prvi (artikli imaju strani ključ na zakupca).
 writeFileSync('.wrangler-demo/zakupac.sql', sql.splice(0, 2).join('\n') + '\n');
 writeFileSync('.wrangler-demo/demo.sql', sql.join('\n') + '\n');
@@ -113,8 +124,9 @@ d1('.wrangler-demo/demo.sql');
 
 console.log('\nDemo je spreman: http://localhost:8797/kalendar.html  (Ctrl+C za kraj)');
 console.log('Lažni Parra (izmišljene ponude) na :8791; gumb „Osvježi iz Parre” ih učita.\n');
-spawn('node', ['scripts/fake-parra.mjs'], { stdio: 'ignore' });
-spawn('node', ['scripts/fake-meta.mjs'], { stdio: 'ignore' });
+const bezPorta = { ...process.env }; delete bezPorta.PORT; // lažni servisi imaju vlastite portove
+spawn('node', ['scripts/fake-parra.mjs'], { stdio: 'ignore', env: bezPorta });
+spawn('node', ['scripts/fake-meta.mjs'], { stdio: 'ignore', env: bezPorta });
 spawn('npx', ['wrangler', 'dev', ...CFG, '--port', '8797', '--persist-to', STATE, '--var', 'DEV_USER:demo@primjer.hr',
   '--var', 'PARRA_API_KLJUC:test-parra', '--var', 'PARRA_SUBJEKT:123', '--var', 'PARRA_URL:http://localhost:8791',
   '--var', 'META_TOKEN:test-meta', '--var', 'META_STRANICA:555', '--var', 'META_URL:http://localhost:8792'], { stdio: 'inherit', shell: true });

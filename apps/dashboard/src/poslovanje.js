@@ -11,6 +11,7 @@ import { popisRacuna, dodajRacun, ukloniRacun } from '../../../packages/poslovan
 import { GreskaTiktoka, zapocniPrijavu, zavrsiPrijavu, sinkronizirajTiktok, odspojiTiktok } from '../../../packages/poslovanje/tiktok.js';
 import { pregledFinancija } from '../../../packages/poslovanje/financije.js';
 import { urediStavku } from '../../../packages/poslovanje/troskovi.js';
+import { pregledUpita, zakaziSlanje, otkaziSlanje, oznaciUpit, obrisiUpit } from '../../../packages/poslovanje/upiti.js';
 import { pregledProdaje } from '../../../packages/poslovanje/prodaja.js';
 import { gscPodesen, sinkronizirajGsc, pregledWeba } from '../../../packages/poslovanje/gsc.js';
 
@@ -99,6 +100,24 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
   if (m === 'GET' && putanja === '/api/poslovanje') {
     const q = new URL(request.url).searchParams;
     return json(await pregled(env, tenant, q.get('od'), q.get('pogled') === 'mjesec' ? 'mjesec' : 'tjedan'));
+  }
+
+  // ---- Upiti kupaca: čitanje, slanje na klik (šalje Gmail skripta), ručne oznake i brisanje na zahtjev ----
+  // U audit_log ne idu tekst ni kontakt, da brisanje upita stvarno ukloni osobne podatke.
+  if (m === 'GET' && putanja === '/api/upiti') return json(await pregledUpita(env, tenant));
+  if (m === 'POST' && (r = /^\/api\/upiti\/([\w-]+)\/(posalji|oznaka|obrisi)$/.exec(putanja))) {
+    const [, id, radnja] = r;
+    let zapis = null;
+    if (radnja === 'posalji') { const s = await zakaziSlanje(env, tenant, id, u.id, body); zapis = { vrsta: body.vrsta, slanje: s.id }; }
+    else if (radnja === 'oznaka') { await oznaciUpit(env, tenant, id, body.oznaka ?? null); zapis = { oznaka: body.oznaka ?? null }; }
+    else await obrisiUpit(env, tenant, id);
+    await env.DB.batch([audit(env, u, tenant, `upit_${radnja}`, 'upiti', id, null, zapis)]);
+    return json({ ok: true });
+  }
+  if (m === 'POST' && (r = /^\/api\/upiti-slanje\/([\w-]+)\/otkazi$/.exec(putanja))) {
+    await otkaziSlanje(env, tenant, r[1]);
+    await env.DB.batch([audit(env, u, tenant, 'upit_otkazi', 'upit_slanja', r[1], null, null)]);
+    return json({ ok: true });
   }
 
   // ---- Parra: ručno osvježavanje (inače svakih 30 min preko crona) ----
