@@ -35,9 +35,9 @@
     <section class="kartica okvir"><h2>Pravila za sve agente</h2>
       <ol class="pravila">
         <li><b>Agent predlaže, ti odobravaš.</b> Ništa se ne objavljuje, ne šalje, ne plaća i ne naručuje bez tebe.</li>
-        <li><b>Agenti ne odgovaraju</b> na mailove ni poruke kupaca. Samo čitaju i broje.</li>
+        <li><b>Agenti ne odgovaraju</b> na mailove ni poruke kupaca. Na stranici Upiti poruka odlazi samo kad je ti pošalješ.</li>
         <li><b>Cijene se ne diraju.</b> Agent smije pokazati maržu i poskupljenje materijala.</li>
-        <li><b>Bez osobnih podataka kupaca na ploči.</b> Narudžbe nose šifru i kratak opis.</li>
+        <li><b>Osobni podaci kupaca samo na stranici Upiti.</b> Vide ih korisnici ploče, agenti ne. Brišu se dvije godine nakon zadnje poruke. Narudžbe nose šifru i kratak opis.</li>
         <li><b>Trošak ima strop</b> za cijeli mjesec.</li>
       </ol>
     </section>
@@ -51,7 +51,8 @@
   var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
   function vrijeme(iso) { return iso ? new Date(iso).toLocaleString('hr-HR', { timeZone: 'Europe/Zagreb', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
   function red(naziv, opis, chip, tekst) { return '<div class="izvor-red"><div style="display:flex;flex-direction:column;min-width:0"><b>' + naziv + '</b><span class="sitno">' + opis + '</span></div><span class="chip ' + chip + '">' + esc(tekst) + '</span></div>'; }
-  Promise.all([P.api('GET', '/api/poslovanje').catch(function () { return null; }), P.api('GET', '/api/mreze').catch(function () { return null; }), P.api('GET', '/api/web').catch(function () { return null; }), P.api('GET', '/api/financije').catch(function () { return null; })]).then(function (r) {
+  Promise.all([P.api('GET', '/api/poslovanje').catch(function () { return null; }), P.api('GET', '/api/mreze').catch(function () { return null; }), P.api('GET', '/api/web').catch(function () { return null; }), P.api('GET', '/api/financije').catch(function () { return null; }), P.api('GET', '/api/upiti').catch(function () { return null; })]).then(function (r) {
+    var up = r[4];
     var pa = r[0] && r[0].parra, me = r[1] && r[1].meta, gs = r[2] && r[2].gsc, tt = r[1] && r[1].tiktok, iz = r[3] && r[3].troskovi;
     $('#izvori').innerHTML =
       red('Parra', 'ponude, računi i uplate · svakih 30 minuta' + (pa && pa.zadnjeUspjesno ? ' · zadnje ' + esc(vrijeme(pa.zadnjeUspjesno)) : '') + (pa && pa.greska ? ' · ' + esc(pa.greska) : ''),
@@ -60,7 +61,8 @@
         !me || !me.spojeno ? 'neutral' : me.greska ? 'kriticno' : 'ok', !me || !me.spojeno ? 'nije spojeno' : me.greska ? 'greška' : 'spojeno') +
       red('Izvodi žiro računa', 'mjesečni zbrojevi · Google skripta šalje PDF kad stigne · PDF se ne sprema' + (iz && iz.spojeno ? ' · zadnji ' + esc(iz.zadnjiMjesec.slice(5) + '/' + iz.zadnjiMjesec.slice(0, 4)) : ''),
         iz && iz.spojeno ? 'ok' : 'neutral', iz && iz.spojeno ? 'upisano' : 'nije upisano') +
-      red('Gmail', 'broj i vrsta upita, ulazni računi · bez odgovaranja', 'neutral', 'faza D') +
+      red('Gmail: upiti', 'Google skripta svakih 10 minuta šalje niti upita i šalje ono što potvrdiš na stranici Upiti' + (up && up.veza ? ' · zadnje ' + esc(vrijeme(up.veza)) : ''),
+        up && up.veza ? 'ok' : 'neutral', up && up.veza ? 'spojeno' : 'nije spojeno') +
       red('Google Search Console', 'klikovi, upiti, pozicije i indeksiranje · jednom dnevno' + (gs && gs.zadnjeUspjesno ? ' · zadnje ' + esc(vrijeme(gs.zadnjeUspjesno)) : '') + (gs && gs.greska ? ' · ' + esc(gs.greska) : ''),
         !gs || !gs.spojeno ? 'neutral' : gs.greska ? 'kriticno' : 'ok', !gs || !gs.spojeno ? 'nije spojeno' : gs.greska ? 'greška' : 'spojeno') +
       red('GitHub', 'agenti smiju samo otvoriti pull request', 'neutral', 'nije spojeno') +

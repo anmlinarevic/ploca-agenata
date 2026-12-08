@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Upiti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .upit { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .upit-glava { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; justify-content: space-between; }
+  .upit h3 { font-size: 19px; overflow-wrap: anywhere; }
+  .kontakt { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+  .poruka-upita { border-left: 3px solid var(--line); padding: 4px 0 4px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+  .poruka-upita.mi { border-left-color: var(--accent); }
+  .upit textarea { width: 100%; min-height: 180px; padding: 10px; border: 1px solid var(--accent-line); border-radius: 3px; background: var(--white); }
+  .radnje { display: flex; flex-wrap: wrap; gap: 8px; }
+  details > summary { cursor: pointer; font-weight: 600; font-size: 14px; min-height: 32px; }
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Prodaja · <span id="zakupac">upiti</span></span>
+        <h1>Upiti</h1>
+        <span class="sitno" id="veza">Učitavam…</span>
+      </div>
+      <div class="kontrole"><a class="btn" href="/prodaja.html">Prodaja</a><button class="btn glavni" type="button" id="osvjezi">Osvježi</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <div id="popis" style="display:flex;flex-direction:column;gap:22px"><p class="prazno">Učitavam…</p></div>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var STANJE = { ceka_odgovor: ['Čeka naš odgovor', 'kriticno'], ponuda: ['Ponuda poslana', 'neutral'], ceka_uplatu: ['Čeka uplatu', 'pozor'], u_dogovoru: ['U dogovoru', 'neutral'],
+    potvrdjeno: ['Potvrđeno', 'ok'], proslo: ['Termin prošao', 'neutral'], otpalo: ['Otpalo', 'neutral'], nije_upit: ['Nije upit', 'neutral'] };
+  var USLUGA = { igraonica: 'Igraonica', sivanje: 'Šivanje', ostalo: 'Ostalo' };
+  var SLANJE = { ceka: 'čeka slanje (do 10 minuta)', preuzeto: 'poslano Gmailu, još nije potvrđeno. Provjeri poslanu poštu', poslano: 'poslano', greska: 'nije poslano', otkazano: 'otkazano' };
+  var ZATVORENO = ['proslo', 'otpalo', 'nije_upit'];
+  var podaci = null, otvoreni = {}, nacrti = {};
+  var dana = function (n) { return n === 0 ? 'danas' : n === 1 ? 'prije 1 dan' : 'prije ' + n + ' dana'; };
+  var datum = function (iso) { var d = new Date(iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+
+  function kartica(u) {
+    var s = STANJE[u.stanje], zadnje = u.slanja[u.slanja.length - 1], ceka = zadnje && (zadnje.status === 'ceka' || zadnje.status === 'preuzeto');
+    var naslov = (u.ime || u.email || 'Bez imena') + (u.termin ? ' · ' + P.datum(u.termin) : '');
+    var oznake = '<span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chip ' + esc(u.usluga) + '">' + USLUGA[u.usluga] + '</span>' +
+      (u.doTermina != null && u.doTermina >= 0 && u.doTermina <= 14 ? '<span class="chip pozor">termin za ' + u.doTermina + ' d</span>' : '') +
+      (u.podsjetnik ? '<span class="chip tamno">Vrijeme za podsjetnik</span>' : '');
+    var kontakt = (u.telefon ? '<a href="tel:' + esc(u.telefon.replace(/[^\d+]/g, '')) + '">' + esc(u.telefon) + '</a>' : '') + (u.email ? '<span>' + esc(u.email) + '</span>' : '') + '<span class="sitno">zadnja poruka ' + dana(u.ceka) + '</span>';
+    var poruke = u.poruke.map(function (p) {
+      return '<div class="poruka-upita ' + p.od + '"><span class="sitno">' + (p.od === 'mi' ? 'Mi' : p.od === 'obrazac' ? 'Obrazac s weba' : 'Kupac') + ' · ' + datum(p.kad) + (p.prilozi.length ? ' · prilog: ' + esc(p.prilozi.join(', ')) : '') + '</span>\n' + esc(p.tekst) + '</div>';
+    }).join('');
+    var slanje = zadnje ? '<p class="poruka' + (zadnje.status === 'greska' ? ' greska' : '') + '">Poruka s ploče: ' + SLANJE[zadnje.status] + (zadnje.greska ? '. ' + esc(zadnje.greska) : '') +
+      (ceka ? ' <button class="btn malo" type="button" data-otkazi="' + esc(zadnje.id) + '">' + (zadnje.status === 'ceka' ? 'Otkaži' : 'Zatvori') + '</button>' : '') + '</p>' : '';
+    var pisanje = '';
+    if (u.email && !ceka && ZATVORENO.indexOf(u.stanje) < 0) {
+      var vrsta = u.podsjetnik ? 'podsjetnik' : 'odgovor', pocetni = nacrti[u.id] != null ? nacrti[u.id] : (u.prijedlog || '');
+      pisanje = '<details data-pisi="' + esc(u.id) + '"' + (u.podsjetnik || otvoreni['p' + u.id] ? ' open' : '') + '><summary>' + (u.podsjetnik ? 'Prijedlog podsjetnika' : 'Napiši odgovor') + '</summary>' +
+        '<label class="sitno" for="t-' + esc(u.id) + '">Provjeri i po potrebi ispravi. Šalje se s Gmaila obrta na ' + esc(u.email) + '. Prilozi (ponuda, račun) šalju se iz Gmaila.</label>' +
+        '<textarea id="t-' + esc(u.id) + '" data-nacrt="' + esc(u.id) + '">' + esc(pocetni) + '</textarea>' +
+        '<div class="radnje"><button class="btn glavni" type="button" data-posalji="' + esc(u.id) + '" data-vrsta="' + vrsta + '">Pošalji</button></div></details>';
+    }
+    var o = function (oz, tekst) { return '<button class="btn malo" type="button" data-oznaka="' + oz + '" data-id="' + esc(u.id) + '">' + tekst + '</button>'; };
+    var radnje = '<div class="radnje">' + (u.oznaka ? o('', 'Ukloni oznaku') : o('dogovoreno', 'Dogovoreno telefonom') + o('uplaceno', 'Uplaćeno') + o('otpalo', 'Otpalo') + o('nije_upit', 'Nije upit')) +
+      '<button class="btn malo" type="button" data-obrisi="' + esc(u.id) + '">Obriši podatke</button></div>';
+    return '<article class="kartica upit"><div class="upit-glava"><h3>' + esc(naslov) + '</h3><div class="oznake">' + oznake + '</div></div><div class="kontakt">' + kontakt + '</div>' + slanje +
+      '<details data-niz="' + esc(u.id) + '"' + (u.stanje === 'ceka_odgovor' || otvoreni['n' + u.id] ? ' open' : '') + '><summary>Poruke (' + u.poruke.length + ')</summary>' + poruke + '</details>' + pisanje + radnje + '</article>';
+  }
+
+  function grupa(naslov, lista, sklopljeno) {
+    if (!lista.length) return '';
+    var tijelo = '<div style="display:flex;flex-direction:column;gap:12px">' + lista.map(kartica).join('') + '</div>';
+    return sklopljeno ? '<details data-niz="zatvoreni"' + (otvoreni.nzatvoreni ? ' open' : '') + '><summary>' + naslov + ' (' + lista.length + ')</summary>' + tijelo + '</details>'
+      : '<section style="display:flex;flex-direction:column;gap:12px"><h2>' + naslov + ' (' + lista.length + ')</h2>' + tijelo + '</section>';
+  }
+
+  function crtaj() {
+    var l = podaci.upiti;
+    var sad = l.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; });
+    var otv = l.filter(function (u) { return sad.indexOf(u) < 0 && ZATVORENO.indexOf(u.stanje) < 0; });
+    var zat = l.filter(function (u) { return ZATVORENO.indexOf(u.stanje) >= 0; });
+    var min = podaci.veza ? Math.round((Date.now() - Date.parse(podaci.veza)) / 60000) : null;
+    var veza = $('#veza');
+    veza.textContent = min == null ? 'Gmail još nije spojen.' : min > 30 ? 'Gmail se nije javio ' + (min > 120 ? Math.round(min / 60) + ' h' : min + ' min') + '. Podaci mogu biti stari, a poruke ne odlaze.' : 'Gmail provjeren prije ' + min + ' min. Ništa se ne šalje bez klika.';
+    $('#popis').innerHTML = (grupa('Treba napraviti', sad) || '<p class="prazno">Ništa ne čeka.</p>') + grupa('Otvoreno', otv) + grupa('Zatvoreno', zat, true);
+  }
+
+  function ucitaj() {
+    return P.api('GET', '/api/upiti').then(function (d) { podaci = d; crtaj(); }).catch(function (e) { $('#popis').innerHTML = '<p class="poruka greska">' + esc(e.message) + '</p>'; });
+  }
+  function radi(put, tijelo, gumb) {
+    gumb.disabled = true; P.poruka($('#status'), '');
+    P.api('POST', put, tijelo).then(ucitaj).catch(function (e) { gumb.disabled = false; P.poruka($('#status'), e.message, 'greska'); $('#status').scrollIntoView({ block: 'nearest' }); });
+  }
+
+  document.addEventListener('input', function (e) { var id = e.target.getAttribute && e.target.getAttribute('data-nacrt'); if (id) nacrti[id] = e.target.value; });
+  document.addEventListener('toggle', function (e) {
+    var d = e.target, n = d.getAttribute && d.getAttribute('data-niz'), p = d.getAttribute && d.getAttribute('data-pisi');
+    if (n) otvoreni['n' + n] = d.open;
+    if (p) otvoreni['p' + p] = d.open;
+  }, true);
+  $('#popis').addEventListener('click', function (e) {
+    var g = e.target.closest('button'); if (!g) return;
+    var id = g.getAttribute('data-posalji');
+    if (id) {
+      var u = podaci.upiti.filter(function (x) { return x.id === id; })[0];
+      if (!confirm('Poslati poruku na ' + u.email + '?')) return;
+      var tekst = document.getElementById('t-' + id).value;
+      return radi('/api/upiti/' + id + '/posalji', { vrsta: g.getAttribute('data-vrsta'), tekst: tekst }, g);
+    }
+    if (g.hasAttribute('data-oznaka')) return radi('/api/upiti/' + g.getAttribute('data-id') + '/oznaka', { oznaka: g.getAttribute('data-oznaka') || null }, g);
+    if (g.hasAttribute('data-otkazi')) return radi('/api/upiti-slanje/' + g.getAttribute('data-otkazi') + '/otkazi', {}, g);
+    if (g.hasAttribute('data-obrisi') && confirm('Trajno obrisati ime, kontakt i poruke ovog upita s ploče? Mail u Gmailu ostaje.')) return radi('/api/upiti/' + g.getAttribute('data-obrisi') + '/obrisi', {}, g);
+  });
+  $('#osvjezi').addEventListener('click', ucitaj);
+  ucitaj();
+})();
+</script>
