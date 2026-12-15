@@ -54,13 +54,13 @@ if (faza === 'faza1') {
   ok(povrat.role === 'user' && povrat.content.length === 3 && povrat.content.every((c) => c.type === 'tool_result'), 'svi rezultati alata vraćeni u jednoj poruci');
   ok(povrat.content[2].is_error === true, 'nepostojeći alat vraća is_error, ne ruši pokretanje');
 
-  // 3. tjedni pregled: lanac konkurencija -> analiticar -> marketing -> koordinator
+  // 3. tjedni pregled: lanac konkurencija -> analiticar -> oglasi -> marketing -> koordinator
   const prije = s.pokretanja.length;
   const pr = await zovi('POST', '/api/pregled', {});
   ok(pr.status === 200, 'tjedni pregled se stavlja u red');
-  const lanac = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_tjedni'); return novi.length >= 4 && novi.every(zavrseno) ? novi : null; });
-  ok(lanac && lanac.length === 4 && lanac.every((p) => p.status === 'uspjeh'), 'lanac: sva četiri agenta uspješna');
-  ok(lanac && JSON.stringify(lanac.map((p) => p.agent).sort()) === JSON.stringify(['analiticar', 'konkurencija', 'koordinator', 'marketing']), 'tjedni lanac: konkurencija, Analitičar mreža, voditelj marketinga, koordinator');
+  const lanac = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_tjedni'); return novi.length >= 5 && novi.every(zavrseno) ? novi : null; }, 150000);
+  ok(lanac && lanac.length === 5 && lanac.every((p) => p.status === 'uspjeh'), `lanac: svih pet agenata uspješno (${lanac?.map((p) => p.agent + ':' + p.status).join(', ')})`);
+  ok(lanac && JSON.stringify(lanac.map((p) => p.agent).sort()) === JSON.stringify(['analiticar', 'konkurencija', 'koordinator', 'marketing', 'oglasi']), 'tjedni lanac: konkurencija, Analitičar mreža, oglasi, voditelj marketinga, koordinator');
   s = await stanje();
   ok(s.izvjestaji.some((x) => x.naslov === 'Tjedni pregled (test)' && x.agent === 'koordinator'), 'sažetak koordinatora spremljen');
   const iz = (await zovi('GET', '/api/izvjestaj/' + s.izvjestaji.find((x) => x.agent === 'koordinator').id)).d;
@@ -89,7 +89,7 @@ if (faza === 'faza1') {
     const seoZadnji = zahtjevi2.filter((z) => z.agent === 'seo')[2].zadnjaPoruka.content;
     ok(seoZadnji[0].is_error !== true && seoZadnji[1].is_error === true, 'zabranjeni registar vraća is_error agentu');
     ok(zahtjevi2.find((z) => z.agent === 'seo').alati.includes('web_fetch') && !zahtjevi2.find((z) => z.agent === 'seo').alati.includes('web_search'), 'SEO ima samo dohvat stranica, bez pretrage');
-    ok(zahtjevi2.find((z) => z.agent === 'oglasi') === undefined, 'oglasi se ne pokreću u pregledu');
+    // Oglasi su od v3 u tjednom lancu (provjereno gore); u mjesečnom ih nema (provjereno popisom mjesečnog lanca).
   }
 
   // 4. svi agenti s ploče sada imaju definiciju; nepoznat agent ne prolazi

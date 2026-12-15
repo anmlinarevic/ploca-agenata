@@ -143,7 +143,7 @@ Ako deploy javi da je previše Cron okidača: besplatni plan dopušta 5 po raču
 Na **Konekcije**:
 
 - **Mjesečni limit** (zadano 20 USD): postavi prije ostalog.
-- **Tjedni i mjesečni pregled agenata**: tjedni ima 4 agenta, mjesečni 10. Nakon prvog tjedna pogledaj potrošnju.
+- **Tjedni i mjesečni pregled agenata**: tjedni ima 5 agenata (konkurencija, Analitičar mreža, oglasi, voditelj marketinga, koordinator), mjesečni 10. Nakon prvog tjedna pogledaj potrošnju.
 - **Nacrti odgovora**: agent piše nacrt, a šalješ ti.
 - **Računi dobavljača**: učitavanje računa na Proizvodnji radi bez dodatnog podešavanja (treba samo ANTHROPIC_API_KEY, koji izvršitelj već ima). Računi iz maila traže Google skriptu: docs/RACUNI-NABAVE.md. Jedan račun košta oko 1 do 3 centa; najviše 30 čitanja na dan s ploče i 12 iz maila.
 - **Nabava (dnevna provjera stranica dobavljača)**: ne treba prekidač. Svaki dan u 6:00 UTC izvršitelj pokrene agenta Nabava ako je na Proizvodnji dodana barem jedna stranica. Jedna provjera troši oko 0,05 do 0,3 USD ovisno o broju stranica. Isključiš je tako da ukloniš stranice. Gumb „Provjeri sada” radi isto na zahtjev.

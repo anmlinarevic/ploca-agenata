@@ -42,7 +42,7 @@ export const AGENTI = {
   koordinator: { naziv: 'Koordinator', prompt: koordinator, web: false, maxKoraka: 15, model: 'claude-opus-5-5', effort: 'medium' },
 };
 
-/** Pregledi: redoslijed agenata (svaki sljedeći se pokreće kad prethodni uspije). Oglase vodi voditelj marketinga. */
+/** Pregledi: redoslijed agenata (svaki sljedeći se pokreće kad prethodni uspije). Tjedno agent oglasi pregleda kampanje unutar budžeta. */
 export const LANCI = {
   tjedni: ['konkurencija', 'analiticar', 'oglasi', 'marketing', 'koordinator'],
   mjesecni: ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'trendovi', 'marketing', 'financije', 'propisi', 'koordinator'],
