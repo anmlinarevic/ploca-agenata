@@ -744,6 +744,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     var h = location.hash.slice(1); h = STARI[h] || h;
     var p = POGLEDI.indexOf(h) >= 0 ? h : 'pregled';
     POGLED = p;
+    document.documentElement.setAttribute('data-pogled', p);
     document.querySelectorAll('[data-pogled]').forEach(function (s) { s.hidden = s.dataset.pogled !== p; });
     var mkt = MARKETING.indexOf(p) >= 0;
     document.querySelectorAll('.tabovi [data-tab]').forEach(function (a) { if (a.dataset.tab === p || (mkt && a.dataset.tab === 'odluke')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });

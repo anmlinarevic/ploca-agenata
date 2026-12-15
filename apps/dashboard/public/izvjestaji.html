@@ -137,7 +137,7 @@
     var l = S.pregledi[S.vrsta];
     if (!l) { $('#sadrzaj').innerHTML = '<p class="prazno">Učitavam…</p>'; return; }
     if (!l.length) {
-      $('#sadrzaj').innerHTML = '<section class="kartica" style="padding:18px 20px"><p class="prazno">Još nema ' + (S.vrsta === 'tjedni' ? 'tjednog' : 'mjesečnog') + ' pregleda. Nastaje kad se pokrene ' + (S.vrsta === 'tjedni' ? 'tjedni' : 'mjesečni') + ' pregled na <a href="/">Pregledu</a>, a ovdje ostaju zadnja dva.</p></section>';
+      $('#sadrzaj').innerHTML = '<section class="kartica" style="padding:18px 20px"><p class="prazno">Još nema ' + (S.vrsta === 'tjedni' ? 'tjednog' : 'mjesečnog') + ' pregleda. Nastaje kad se pokrene ' + (S.vrsta === 'tjedni' ? 'tjedni' : 'mjesečni') + ' pregled u <a href="/#svi">Operations</a> (Zadaci i odluke), a ovdje ostaju zadnja dva.</p></section>';
       return;
     }
     if (S.i >= l.length) S.i = 0;
