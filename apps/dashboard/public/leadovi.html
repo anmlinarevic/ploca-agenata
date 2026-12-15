@@ -12,6 +12,7 @@
 <style>
   .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
   .okvir h2 { font-size: 21px; }
+  #status:empty { display: none; }
   .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
   .popis { display: flex; flex-direction: column; gap: 12px; }
   .skrol { overflow-x: auto; }
@@ -112,6 +113,6 @@
   $('#spremi').addEventListener('click', function () {
     P.api('POST', '/api/leadovi', { kanal: $('#f-kanal').value, usluga: $('#f-usluga').value, izvor: $('#f-izvor').value }).then(function () { $('#forma').hidden = true; $('#f-izvor').value = ''; javi('Spremljeno.', 'ok'); ucitaj(); }).catch(greska);
   });
-  RAZ.init($('#razdoblje'), { dostupno: ['28', '90', '180', 'ytd', '365', 'sve'], zadano: '90', onChange: ucitaj });
+  RAZ.init($('#razdoblje'), { dostupno: ['28', '90', '180', 'ytd', '365', 'sve'], zadano: '90', odgoda: -1, onChange: ucitaj });   // uključuje i današnje leadove
 })();
 </script>
