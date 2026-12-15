@@ -199,6 +199,10 @@ ok(!(await googleCsv(E, 't1')).split('\n').some((r) => r.startsWith('=')), 'CSV 
 
 /* ---------------- Ploča: ostale rute ---------------- */
 globalThis.fetch = async (u) => { throw new Error(`neočekivan poziv van: ${u}`); };
+const weboviPrije = db.prepare(`SELECT COUNT(*) AS n FROM webovi WHERE tenant_id = 't1'`).get().n;
+await ploca('/api/webovi', { domena: 'piccoliniplay.hr', ga4_svojstvo: '123456789' });
+const gl = db.prepare(`SELECT * FROM webovi WHERE tenant_id = 't1' AND domena = 'piccoliniplay.hr'`).all();
+ok(db.prepare(`SELECT COUNT(*) AS n FROM webovi WHERE tenant_id = 't1'`).get().n === weboviPrije && gl.length === 1 && gl[0].ga4_svojstvo === '123456789' && gl[0].repo === 'primjer/stranica', 'uređivanje stranice ne stvara duplikat i ne briše polja');
 for (const put of ['/api/zakazano', '/api/obveze', '/api/webovi', '/api/cjenik', '/api/kampanje', '/api/izvjestaji', '/api/konekcije']) ok((await ploca(put)).status === 200, `ploča: ${put}`);
 ok((await ploca('/api/postavke', { raspored: true, limit_usd: 20 })).status === 200 && (await ploca('/api/postavke', { uloga: 'admin' })).status === 400 && (await ploca('/api/postavke', { limit_usd: 9999 })).status === 400, 'postavke: samo dopuštene');
 ok((await ploca(`/api/kampanje/${k.id}/pokreni`, {}, { tko: 'drugi@primjer.hr' })).status === 400, 'drugi zakupac ne pokreće kampanju');

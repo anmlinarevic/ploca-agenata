@@ -101,14 +101,16 @@ export async function pregledWebova(env, tenant) {
 }
 
 export async function spremiWeb(env, tenant, d) {
-  const id = String(d.id || d.domena || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 40);
   const domena = String(d.domena || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domena)) throw new Error('Domena nije ispravna');
   if (d.repo && !/^[\w.-]+\/[\w.-]+$/.test(d.repo)) throw new Error('Repozitorij: vlasnik/naziv');
   if (d.ga4_svojstvo && !/^\d{6,15}$/.test(d.ga4_svojstvo)) throw new Error('GA4 id svojstva je broj');
-  const postoji = await one(env, `SELECT 1 AS x FROM webovi WHERE tenant_id = ? AND id = ?`, tenant, id);
+  // Ista domena je ista stranica (i „glavna”, koju upiše ploča sama), a prazna polja ne brišu upisano.
+  const stara = await one(env, `SELECT * FROM webovi WHERE tenant_id = ? AND (id = ? OR domena = ?) ORDER BY id = ? DESC LIMIT 1`, tenant, String(d.id || ''), domena, String(d.id || ''));
+  const id = stara?.id || domena.replace(/[^a-z0-9-]/g, '-').slice(0, 40);
   await env.DB.prepare(`INSERT INTO webovi (tenant_id, id, naziv, domena, gsc_svojstvo, ga4_svojstvo, repo, grana, aktivno) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (tenant_id, id) DO UPDATE SET naziv = excluded.naziv, domena = excluded.domena, gsc_svojstvo = excluded.gsc_svojstvo, ga4_svojstvo = excluded.ga4_svojstvo, repo = excluded.repo, aktivno = excluded.aktivno`)
-    .bind(tenant, id, String(d.naziv || domena).slice(0, 80), domena, d.gsc_svojstvo || null, d.ga4_svojstvo || null, d.repo || null, d.grana || 'main', d.aktivno === false ? 0 : 1).run();
-  return { id, novo: !postoji };
+    .bind(tenant, id, String(d.naziv || stara?.naziv || domena).slice(0, 80), domena, d.gsc_svojstvo || stara?.gsc_svojstvo || null, d.ga4_svojstvo || stara?.ga4_svojstvo || null,
+      d.repo || stara?.repo || null, d.grana || stara?.grana || 'main', d.aktivno === false ? 0 : 1).run();
+  return { id, novo: !stara };
 }
