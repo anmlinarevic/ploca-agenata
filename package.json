@@ -18,7 +18,8 @@
     "test:tiktok": "node --no-warnings scripts/tiktok-test.mjs",
     "test:izvodi": "node --no-warnings scripts/izvodi-test.mjs",
     "test:upiti": "node --no-warnings scripts/upiti-test.mjs",
-    "test:izvod-citanje": "node --no-warnings scripts/izvod-citanje-test.mjs"
+    "test:izvod-citanje": "node --no-warnings scripts/izvod-citanje-test.mjs",
+    "test:v3": "node --no-warnings scripts/v3-test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"

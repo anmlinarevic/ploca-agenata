@@ -7,8 +7,9 @@
 (function () {
   'use strict';
   var KLJUC = 'ploca-razdoblje', GODINA = 365;
-  var PRESETI = [['1', '1 dan'], ['7', '7 dana'], ['28', '28 dana'], ['90', '3 mjeseca'], ['180', '6 mjeseci'], ['365', 'Godina']];
-  var MJESECI = { '90': 3, '180': 6, '365': 12 };
+  var POCETAK = '2026-03-01'; // početak poslovanja: ranije mjesece ne prikazujemo ni ne upisujemo
+  var PRESETI = [['1', '1 dan'], ['7', '7 dana'], ['28', 'Zadnji mjesec'], ['90', 'Zadnja 3 mjeseca'], ['180', 'Zadnjih 6 mjeseci'], ['ytd', 'Tekuća godina'], ['365', 'Zadnjih 12 mjeseci'], ['sve', 'Od početka poslovanja']];
+  var MJESECI = { '28': 1, '90': 3, '180': 6, '365': 12 };
   var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
@@ -43,13 +44,24 @@
     var kraj = zadnjiDan(opcije);
     if (opcije.mjesecno) {
       var tekuci = danasZg().slice(0, 7), od, doM, n;
-      if (izbor.preset === 'custom') { od = izbor.odM; doM = izbor.doM; n = razlikaMjeseci(od, doM) + 1; }
-      else { n = MJESECI[izbor.preset]; doM = tekuci; od = plusMj(tekuci, -(n - 1)); }
+      if (izbor.preset === 'custom') { od = izbor.odM; doM = izbor.doM; }
+      else {
+        doM = tekuci;
+        od = izbor.preset === 'sve' ? POCETAK.slice(0, 7) : izbor.preset === 'ytd' ? tekuci.slice(0, 4) + '-01' : plusMj(tekuci, -(MJESECI[izbor.preset] - 1));
+        if (od < POCETAK.slice(0, 7)) od = POCETAK.slice(0, 7);
+      }
+      n = razlikaMjeseci(od, doM) + 1;
       return { preset: izbor.preset, od: od, do: doM, n: n };
     }
     var a, b, dana;
     if (izbor.preset === 'custom') { a = izbor.od; b = izbor.do; dana = razlikaDana(a, b) + 1; }
-    else { dana = +izbor.preset; b = kraj; a = dodaj(kraj, -(dana - 1)); }
+    else if (izbor.preset === 'ytd' || izbor.preset === 'sve') {
+      b = kraj; a = izbor.preset === 'sve' ? POCETAK : danasZg().slice(0, 4) + '-01-01';
+      if (a < POCETAK) a = POCETAK;
+      if (a < dodaj(kraj, -(GODINA - 1))) a = dodaj(kraj, -(GODINA - 1)); // dnevne brojke pamtimo godinu dana
+      if (a > b) a = b;
+      dana = razlikaDana(a, b) + 1;
+    } else { dana = +izbor.preset; b = kraj; a = dodaj(kraj, -(dana - 1)); }
     var pr = dodaj(a, -dana) >= dodaj(kraj, -(GODINA - 1)) ? { od: dodaj(a, -dana), do: dodaj(a, -1) } : null;
     return { preset: izbor.preset, od: a, do: b, dana: dana, prethodno: pr };
   }
@@ -67,10 +79,10 @@
     function efektivni() { return izbor.preset === 'custom' || dostupno.indexOf(izbor.preset) >= 0 ? izbor.preset : dostupno[0]; }
     function crtaj() {
       var ef = efektivni(), cust = ef === 'custom', r = izracunaj({ preset: ef, od: izbor.od, do: izbor.do, odM: izbor.odM, doM: izbor.doM }, opcije);
-      var h = '<div class="red" role="group" aria-label="Razdoblje"><span class="lbl">Razdoblje</span>' + PRESETI.map(function (p) {
+      var h = '<div class="red" role="group" aria-label="Razdoblje">' + BIRAC.html({ naslov: 'Razdoblje', trazi: 20, opcije: PRESETI.map(function (p) {
         var ok = dostupno.indexOf(p[0]) >= 0;
-        return '<button type="button" class="f" data-raz="' + p[0] + '" aria-pressed="' + (ef === p[0]) + '"' + (ok ? '' : ' disabled title="' + esc(opcije.razlog || 'Za ovaj ekran nije dostupno.') + '"') + '>' + p[1] + '</button>';
-      }).join('') + '<button type="button" class="f" data-raz="custom" aria-pressed="' + cust + '">Prilagođeno</button></div>';
+        return { attr: 'data-raz="' + p[0] + '"', tekst: p[1], aktivno: ef === p[0], disabled: !ok, title: ok ? '' : (opcije.razlog || 'Za ovaj ekran nije dostupno.') };
+      }).concat([{ attr: 'data-raz="custom"', tekst: 'Prilagođeno', aktivno: cust }]) }) + '</div>';
       if (cust) {
         var tip = opcije.mjesecno ? 'month' : 'date', lo = opcije.mjesecno ? najranije.slice(0, 7) : najranije, hi = opcije.mjesecno ? kraj.slice(0, 7) : kraj;
         var vOd = opcije.mjesecno ? izbor.odM : izbor.od, vDo = opcije.mjesecno ? izbor.doM : izbor.do;

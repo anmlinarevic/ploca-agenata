@@ -21,6 +21,7 @@ export const ZADANE_NORME = {
   sati_po_motivu: 0.2,
   kapacitet_sati_dan: 5,
   dani_upozorenja_rok: 2,
+  potrosnja_automatski: 1,   // 1 = potrošnja se knjiži iz narudžbi i rezervira po normama; 0 = skladište se vodi ručno (ploča v3: zasad 0)
 };
 export const OPIS_NORMI = {
   slovo_sirina_cm: 'Širina slova (cm)', slovo_visina_cm: 'Visina slova (cm)',
@@ -31,6 +32,7 @@ export const OPIS_NORMI = {
   punilo_g_po_slovu: 'Punilo po slovu (g)', punilo_g_po_motivu: 'Punilo po motivu (g)',
   sati_banner: 'Sati po banneru, osnovno', sati_po_slovu: 'Sati po slovu', sati_po_motivu: 'Sati po motivu',
   kapacitet_sati_dan: 'Kapacitet šivanja (sati na dan)', dani_upozorenja_rok: 'Upozori na rok (dana prije)',
+  potrosnja_automatski: 'Potrošnja iz narudžbi po normama (1 da, 0 ne)',
 };
 export const norme = (redovi = []) => {
   const n = { ...ZADANE_NORME };
@@ -156,9 +158,10 @@ export function stanjeSkladista(artikli, kretanja, narudzbe, n, sada = new Date(
     else if (k.vrsta === 'ulaz' || k.vrsta === 'povrat') x.stanje += k.kolicina;
     else { x.stanje -= k.kolicina; if (k.vrsta === 'potrosnja' && k.kad >= granica) x.potroseno28 += k.kolicina; }
   }
-  // Rezervirano: potvrđene narudžbe kojima tkanina još nije izrezana.
+  // Rezervirano: potvrđene narudžbe kojima tkanina još nije izrezana (samo kad je potrošnja po normama uključena).
+  const auto = n.potrosnja_automatski !== 0;
   const rez = {};
-  for (const nar of narudzbe) {
+  for (const nar of auto ? narudzbe : []) {
     if (nar.usluga !== 'sivanje' || !['potvrdjeno'].includes(nar.stanje)) continue;
     for (const [a, k] of Object.entries(potrosnjaNarudzbe(nar, n).po)) rez[a] = (rez[a] || 0) + k;
   }
@@ -172,7 +175,7 @@ export function stanjeSkladista(artikli, kretanja, narudzbe, n, sada = new Date(
     const tjedana = tempoTjedno > 0 ? zaokruzi(Math.max(0, raspolozivo) / tempoTjedno, 1) : null;
     let status;
     if (!x.imaPodatke) status = rezervirano > 0 ? 'kriticno' : 'nepoznato';
-    else if ((raspolozivo <= 0 || (a.kategorija === 'tkanina' && raspolozivo < ps)) && (rezervirano > 0 || tempoTjedno > 0)) status = 'kriticno';
+    else if ((raspolozivo <= 0 || (auto && a.kategorija === 'tkanina' && raspolozivo < ps)) && (rezervirano > 0 || tempoTjedno > 0 || !auto)) status = 'kriticno';
     else if (a.prag != null && raspolozivo < a.prag && tjedana != null && tjedana < 2) status = 'kriticno';
     else if ((a.prag != null && raspolozivo < a.prag) || (tjedana != null && tjedana < 4)) status = 'uskoro';
     else status = 'ok';
@@ -180,7 +183,7 @@ export function stanjeSkladista(artikli, kretanja, narudzbe, n, sada = new Date(
     return {
       ...a, stanje, rezervirano, raspolozivo, tempoTjedno, tjedana, status,
       inventura: x.inventura, staraInventura: !!(staraInventura && tempoTjedno > 0),
-      slova: a.kategorija === 'tkanina' ? Math.max(0, Math.floor(raspolozivo / ps)) : null,
+      slova: auto && a.kategorija === 'tkanina' ? Math.max(0, Math.floor(raspolozivo / ps)) : null,
     };
   });
 }

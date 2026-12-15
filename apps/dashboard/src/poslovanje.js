@@ -12,6 +12,7 @@ import { GreskaTiktoka, zapocniPrijavu, zavrsiPrijavu, sinkronizirajTiktok, odsp
 import { pregledFinancija } from '../../../packages/poslovanje/financije.js';
 import { urediStavku } from '../../../packages/poslovanje/troskovi.js';
 import { pregledUpita, zakaziSlanje, otkaziSlanje, oznaciUpit, obrisiUpit } from '../../../packages/poslovanje/upiti.js';
+import { posaljiPoruku } from '../../../packages/poslovanje/poruke.js';
 import { pregledProdaje } from '../../../packages/poslovanje/prodaja.js';
 import { gscPodesen, sinkronizirajGsc, pregledWeba } from '../../../packages/poslovanje/gsc.js';
 
@@ -108,7 +109,12 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
   if (m === 'POST' && (r = /^\/api\/upiti\/([\w-]+)\/(posalji|oznaka|obrisi)$/.exec(putanja))) {
     const [, id, radnja] = r;
     let zapis = null;
-    if (radnja === 'posalji') { const s = await zakaziSlanje(env, tenant, id, u.id, body); zapis = { vrsta: body.vrsta, slanje: s.id }; }
+    if (radnja === 'posalji') {
+      // mail šalje Gmail skripta; poruke s mreža odmah idu preko Mete
+      const kanal = (await env.DB.prepare(`SELECT kanal FROM upiti WHERE tenant_id = ? AND id = ?`).bind(tenant, id).first())?.kanal ?? 'email';
+      const s = kanal === 'email' ? await zakaziSlanje(env, tenant, id, u.id, body) : await posaljiPoruku(env, tenant, id, u.id, body.tekst);
+      zapis = { vrsta: body.vrsta, kanal, slanje: s.id };
+    }
     else if (radnja === 'oznaka') { await oznaciUpit(env, tenant, id, body.oznaka ?? null); zapis = { oznaka: body.oznaka ?? null }; }
     else await obrisiUpit(env, tenant, id);
     await env.DB.batch([audit(env, u, tenant, `upit_${radnja}`, 'upiti', id, null, zapis)]);
@@ -265,7 +271,7 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
         if (!vec.c) {
           const { artikli, n } = await ucitaj(env, tenant);
           const postoji = new Set(artikli.map((a) => a.id));
-          for (const [artikl, kolicina] of Object.entries(potrosnjaNarudzbe(stara, n).po)) {
+          for (const [artikl, kolicina] of Object.entries(n.potrosnja_automatski !== 0 ? potrosnjaNarudzbe(stara, n).po : {})) {
             if (!postoji.has(artikl)) continue;
             naredbe.push(env.DB.prepare(`INSERT INTO skladiste_kretanja (tenant_id, id, artikl_id, vrsta, kolicina, kad, narudzba_id, napomena, tko)
               VALUES (?, ?, ?, 'potrosnja', ?, ?, ?, ?, 'sustav')`).bind(tenant, novi(), artikl, kolicina, kad, stara.id, `Narudžba ${stara.sifra}`));
@@ -342,12 +348,14 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
   }
 
   if (m === 'PUT' && (r = /^\/api\/artikli\/([\w-]+)$/.exec(putanja))) {
-    const a = await env.DB.prepare(`SELECT prag FROM artikli WHERE tenant_id = ? AND id = ?`).bind(tenant, r[1]).first();
+    const a = await env.DB.prepare(`SELECT prag, izvor FROM artikli WHERE tenant_id = ? AND id = ?`).bind(tenant, r[1]).first();
     if (!a) return greska('Artikl ne postoji', 404);
-    const prag = brojIli(body.prag, 'prag', 0, 100000);
+    // Prag i/ili dobavljač („Naručeno od”): što nije poslano, ostaje kako je bilo.
+    const prag = 'prag' in body ? brojIli(body.prag, 'prag', 0, 100000) : a.prag;
+    const izvor = 'izvor' in body ? (String(body.izvor ?? '').trim().slice(0, 120) || null) : a.izvor;
     await env.DB.batch([
-      env.DB.prepare(`UPDATE artikli SET prag = ? WHERE tenant_id = ? AND id = ?`).bind(prag, tenant, r[1]),
-      audit(env, u, tenant, 'artikl_prag', 'artikli', r[1], a, { prag }),
+      env.DB.prepare(`UPDATE artikli SET prag = ?, izvor = ? WHERE tenant_id = ? AND id = ?`).bind(prag, izvor, tenant, r[1]),
+      audit(env, u, tenant, 'artikl_prag', 'artikli', r[1], a, { prag, izvor }),
     ]);
     return json({ ok: true });
   }

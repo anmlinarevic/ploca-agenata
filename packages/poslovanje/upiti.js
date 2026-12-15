@@ -144,7 +144,8 @@ export async function sinkroniziraj(env, tenant, tijelo) {
   // Preuzeto se ne izdaje ponovno: bolje da čovjek provjeri nego da kupac dobije dvije iste poruke.
   let zaSlanje = [];
   if (tijelo.preuzmi === true) {
-    zaSlanje = await all(env, `SELECT id, upit_id AS nit, prima, predmet, tekst, zadnja_poruka AS zadnjaPoruka FROM upit_slanja WHERE tenant_id = ? AND status = 'ceka' ORDER BY kreirano LIMIT 10`, tenant);
+    zaSlanje = await all(env, `SELECT s.id, s.upit_id AS nit, s.prima, s.predmet, s.tekst, s.zadnja_poruka AS zadnjaPoruka FROM upit_slanja s
+      JOIN upiti u ON u.tenant_id = s.tenant_id AND u.id = s.upit_id AND u.kanal = 'email' WHERE s.tenant_id = ? AND s.status = 'ceka' ORDER BY s.kreirano LIMIT 10`, tenant);
     if (zaSlanje.length) await env.DB.batch(zaSlanje.map((s) => env.DB.prepare(`UPDATE upit_slanja SET status = 'preuzeto' WHERE tenant_id = ? AND id = ?`).bind(tenant, s.id)));
   }
   await env.DB.prepare(`INSERT INTO upit_veza (tenant_id, zadnje) VALUES (?, ?) ON CONFLICT (tenant_id) DO UPDATE SET zadnje = excluded.zadnje`).bind(tenant, sada()).run();
@@ -169,9 +170,10 @@ export async function pregledUpita(env, tenant, danas = datumZagreb()) {
     const s = stanjeUpita(u, pp, ss, danas);
     const doTermina = u.termin ? Math.round((Date.parse(u.termin) - Date.parse(danas)) / 86400000) : null;
     return {
-      id: u.id, predmet: u.predmet, usluga: u.usluga, termin: u.termin, doTermina, ime: u.ime, email: u.email, telefon: u.telefon,
+      id: u.id, kanal: u.kanal, nacrt: s.stanje === 'ceka_odgovor' && u.nacrt_za === pp[pp.length - 1]?.id ? u.nacrt : null, predmet: u.predmet, usluga: u.usluga, termin: u.termin, doTermina, ime: u.ime, email: u.email, telefon: u.telefon,
       oznaka: u.oznaka, ...s, prijedlog: s.podsjetnik ? prijedlogPodsjetnika(u, pp) : null,
       poruke: pp.map((p) => ({ od: p.od, kad: p.kad, tekst: p.tekst, prilozi: p.prilozi })),
+      mozeOdgovoriti: u.kanal === 'email' ? !!u.email : pp.some((p) => p.od === 'kupac' && Date.now() - Date.parse(p.kad) < 86400000),
       slanja: ss.map((x) => ({ id: x.id, vrsta: x.vrsta, status: x.status, kreirano: x.kreirano, greska: x.greska, tekst: x.tekst })),
     };
   }).sort((a, b) => (RED[a.stanje] - RED[b.stanje]) || ((a.doTermina ?? 9999) - (b.doTermina ?? 9999)) || b.ceka - a.ceka);
@@ -185,6 +187,7 @@ export async function zakaziSlanje(env, tenant, upitId, userId, { vrsta, tekst }
   if (t.length < 10 || t.length > 3000) throw new Error('Poruka: od 10 do 3000 znakova');
   const u = await one(env, `SELECT * FROM upiti WHERE tenant_id = ? AND id = ? AND obrisan IS NULL`, tenant, upitId);
   if (!u) throw new Error('Upit ne postoji');
+  if (u.kanal !== 'email') throw new Error('Ovaj upit nije stigao mailom.');
   if (!u.email) throw new Error('Uz upit nema e-mail adrese; javi se telefonom.');
   if (await one(env, `SELECT 1 AS x FROM upit_slanja WHERE tenant_id = ? AND upit_id = ? AND status IN ('ceka', 'preuzeto')`, tenant, upitId))
     throw new Error('Jedna poruka za ovaj upit već čeka slanje.');
@@ -214,7 +217,7 @@ export async function oznaciUpit(env, tenant, id, oznaka) {
 /** Brisanje na zahtjev kupca: ostaje samo id niti. */
 export async function obrisiUpit(env, tenant, id) {
   const r = await env.DB.prepare(
-    `UPDATE upiti SET obrisan = ?, predmet = NULL, termin = NULL, ime = NULL, email = NULL, telefon = NULL, oznaka = NULL, oznaka_kad = NULL WHERE tenant_id = ? AND id = ? AND obrisan IS NULL`,
+    `UPDATE upiti SET obrisan = ?, predmet = NULL, termin = NULL, ime = NULL, email = NULL, telefon = NULL, oznaka = NULL, oznaka_kad = NULL, nacrt = NULL, nacrt_za = NULL, vanjski_id = NULL WHERE tenant_id = ? AND id = ? AND obrisan IS NULL`,
   ).bind(sada(), tenant, id).run();
   if (!r.meta.changes) throw new Error('Upit ne postoji');
   await env.DB.batch([

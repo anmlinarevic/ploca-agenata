@@ -17,9 +17,9 @@ const pepper = process.env.TOKEN_PEPPER ?? '';
 const MCP = process.env.MCP_URL || 'https://ploca-mcp.anmlinarevic.workers.dev/mcp';
 if (!zakupac || !pepper) { console.error('Upotreba: $env:TOKEN_PEPPER = Read-Host "TOKEN_PEPPER"; node scripts/tokeni-izvrsitelja.mjs <zakupac>'); process.exit(1); }
 
-// Agenti koje izvršitelj pokreće (oglasi tek od Faze 3). Popis se čita iz packages/agenti/index.js (Node ne uvozi .md datoteke).
+// Agenti koje izvršitelj pokreće (svi iz definicija). Popis se čita iz packages/agenti/index.js (Node ne uvozi .md datoteke).
 const agenti = [...readFileSync(new URL('../packages/agenti/index.js', import.meta.url), 'utf8').matchAll(/^\s+(\w+): \{ naziv:/gm)]
-  .map((m) => m[1]).filter((a) => a !== 'oglasi');
+  .map((m) => m[1]);
 // Zaštita: secret se zamjenjuje cijeli, pa nepotpun popis agenata nikad ne smije doći do njega.
 if (agenti.length < 6 || !agenti.includes('koordinator')) {
   console.error(`Popis agenata iz packages/agenti/index.js nije potpun (${agenti.join(', ') || 'prazan'}). Ništa nije promijenjeno.`);

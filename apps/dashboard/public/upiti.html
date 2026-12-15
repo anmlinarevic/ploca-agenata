@@ -18,6 +18,13 @@
   .poruka-upita.mi { border-left-color: var(--accent); }
   .upit textarea { width: 100%; min-height: 180px; padding: 10px; border: 1px solid var(--accent-line); border-radius: 3px; background: var(--white); }
   .radnje { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pk { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .pk > div { background: var(--white); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; justify-items: start; }
+  .pk .l { font-size: 13px; color: var(--ink-soft); } .pk .v { font-family: var(--font-display); font-size: 30px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pk .s { font-size: 13px; color: var(--ink-soft); }
+  .filtri-red { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; }
+  .filtri-red .naslov { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); margin-right: 4px; }
+  .filtri-red .razmak { width: 14px; }
   details > summary { cursor: pointer; font-weight: 600; font-size: 14px; min-height: 32px; }
 </style>
 <script src="ploca.js"></script>
@@ -30,13 +37,15 @@
         <h1>Upiti</h1>
         <span class="sitno" id="veza">Učitavam…</span>
       </div>
-      <div class="kontrole"><a class="btn" href="/prodaja.html">Prodaja</a><button class="btn glavni" type="button" id="osvjezi">Osvježi</button></div>
+      <div class="kontrole"><a class="btn" href="/prodaja.html">Prodaja</a><button class="btn" type="button" id="pripremi">Pripremi nacrte</button><button class="btn glavni" type="button" id="osvjezi">Osvježi</button></div>
     </div>
   </div>
 </header>
 
 <main class="omot">
   <p class="poruka" id="status" aria-live="polite"></p>
+  <div class="pk" id="pk"></div>
+  <div class="filtri-red" id="filtri"></div>
   <div id="popis" style="display:flex;flex-direction:column;gap:22px"><p class="prazno">Učitavam…</p></div>
 </main>
 
@@ -50,14 +59,16 @@
   var USLUGA = { igraonica: 'Igraonica', sivanje: 'Šivanje', ostalo: 'Ostalo' };
   var SLANJE = { ceka: 'čeka slanje (do 10 minuta)', preuzeto: 'poslano Gmailu, još nije potvrđeno. Provjeri poslanu poštu', poslano: 'poslano', greska: 'nije poslano', otkazano: 'otkazano' };
   var ZATVORENO = ['proslo', 'otpalo', 'nije_upit'];
-  var podaci = null, otvoreni = {}, nacrti = {};
+  var KANAL = { email: 'Mail', instagram: 'Instagram', facebook: 'Messenger', whatsapp: 'WhatsApp' };
+  var podaci = null, otvoreni = {}, nacrti = {}, fil = { prikazi: 'neodgovoreni', kanal: 'svi' }, leadMed = null, lead28 = null;
   var dana = function (n) { return n === 0 ? 'danas' : n === 1 ? 'prije 1 dan' : 'prije ' + n + ' dana'; };
   var datum = function (iso) { var d = new Date(iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
 
   function kartica(u) {
     var s = STANJE[u.stanje], zadnje = u.slanja[u.slanja.length - 1], ceka = zadnje && (zadnje.status === 'ceka' || zadnje.status === 'preuzeto');
-    var naslov = (u.ime || u.email || 'Bez imena') + (u.termin ? ' · ' + P.datum(u.termin) : '');
-    var oznake = '<span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chip ' + esc(u.usluga) + '">' + USLUGA[u.usluga] + '</span>' +
+    var mail = !u.kanal || u.kanal === 'email';
+    var naslov = (u.ime || u.email || (mail ? 'Bez imena' : KANAL[u.kanal] + ' poruka')) + (u.termin ? ' · ' + P.datum(u.termin) : '');
+    var oznake = (mail ? '' : '<span class="chip neutral">' + KANAL[u.kanal] + '</span>') + '<span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chip ' + esc(u.usluga) + '">' + USLUGA[u.usluga] + '</span>' +
       (u.doTermina != null && u.doTermina >= 0 && u.doTermina <= 14 ? '<span class="chip pozor">termin za ' + u.doTermina + ' d</span>' : '') +
       (u.podsjetnik ? '<span class="chip tamno">Vrijeme za podsjetnik</span>' : '');
     var kontakt = (u.telefon ? '<a href="tel:' + esc(u.telefon.replace(/[^\d+]/g, '')) + '">' + esc(u.telefon) + '</a>' : '') + (u.email ? '<span>' + esc(u.email) + '</span>' : '') + '<span class="sitno">zadnja poruka ' + dana(u.ceka) + '</span>';
@@ -67,12 +78,15 @@
     var slanje = zadnje ? '<p class="poruka' + (zadnje.status === 'greska' ? ' greska' : '') + '">Poruka s ploče: ' + SLANJE[zadnje.status] + (zadnje.greska ? '. ' + esc(zadnje.greska) : '') +
       (ceka ? ' <button class="btn malo" type="button" data-otkazi="' + esc(zadnje.id) + '">' + (zadnje.status === 'ceka' ? 'Otkaži' : 'Zatvori') + '</button>' : '') + '</p>' : '';
     var pisanje = '';
-    if (u.email && !ceka && ZATVORENO.indexOf(u.stanje) < 0) {
-      var vrsta = u.podsjetnik ? 'podsjetnik' : 'odgovor', pocetni = nacrti[u.id] != null ? nacrti[u.id] : (u.prijedlog || '');
-      pisanje = '<details data-pisi="' + esc(u.id) + '"' + (u.podsjetnik || otvoreni['p' + u.id] ? ' open' : '') + '><summary>' + (u.podsjetnik ? 'Prijedlog podsjetnika' : 'Napiši odgovor') + '</summary>' +
-        '<label class="sitno" for="t-' + esc(u.id) + '">Provjeri i po potrebi ispravi. Šalje se s Gmaila obrta na ' + esc(u.email) + '. Prilozi (ponuda, račun) šalju se iz Gmaila.</label>' +
+    if ((mail ? u.email : u.poruke.length) && !ceka && ZATVORENO.indexOf(u.stanje) < 0) {
+      var vrsta = u.podsjetnik ? 'podsjetnik' : 'odgovor', pocetni = nacrti[u.id] != null ? nacrti[u.id] : (u.nacrt || u.prijedlog || '');
+      var kamo = mail ? 'Šalje se s Gmaila obrta na ' + esc(u.email) + '. Prilozi (ponuda, račun) šalju se iz Gmaila.'
+        : u.mozeOdgovoriti ? 'Šalje se porukom na ' + KANAL[u.kanal] + '.' : 'Prošlo je više od 24 sata: Meta ne dopušta slanje s ploče. Kopiraj i pošalji iz aplikacije.';
+      pisanje = '<details data-pisi="' + esc(u.id) + '"' + (u.podsjetnik || u.nacrt || otvoreni['p' + u.id] ? ' open' : '') + '><summary>' + (u.podsjetnik ? 'Prijedlog podsjetnika' : u.nacrt ? 'Nacrt odgovora (agent Upiti)' : 'Napiši odgovor') + '</summary>' +
+        '<label class="sitno" for="t-' + esc(u.id) + '">Provjeri i po potrebi ispravi. ' + kamo + '</label>' +
         '<textarea id="t-' + esc(u.id) + '" data-nacrt="' + esc(u.id) + '">' + esc(pocetni) + '</textarea>' +
-        '<div class="radnje"><button class="btn glavni" type="button" data-posalji="' + esc(u.id) + '" data-vrsta="' + vrsta + '">Pošalji</button></div></details>';
+        '<div class="radnje">' + (mail || u.mozeOdgovoriti ? '<button class="btn glavni" type="button" data-posalji="' + esc(u.id) + '" data-vrsta="' + vrsta + '">Pošalji</button>' : '') +
+        '<button class="btn" type="button" data-kopiraj="' + esc(u.id) + '">Kopiraj</button></div></details>';
     }
     var o = function (oz, tekst) { return '<button class="btn malo" type="button" data-oznaka="' + oz + '" data-id="' + esc(u.id) + '">' + tekst + '</button>'; };
     var radnje = '<div class="radnje">' + (u.oznaka ? o('', 'Ukloni oznaku') : o('dogovoreno', 'Dogovoreno telefonom') + o('uplaceno', 'Uplaćeno') + o('otpalo', 'Otpalo') + o('nije_upit', 'Nije upit')) +
@@ -89,17 +103,30 @@
   }
 
   function crtaj() {
-    var l = podaci.upiti;
+    var svi = podaci.upiti;
+    var sviSad = svi.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; });
+    var brojKanal = function (k) { return (fil.prikazi === 'neodgovoreni' ? sviSad : svi).filter(function (u) { return k === 'svi' || (u.kanal || 'email') === k; }).length; };
+    var tile = function (l, v, s) { return '<div><span class="l">' + l + '</span><span class="v">' + v + '</span>' + (s ? '<span class="s">' + s + '</span>' : '') + '</div>'; };
+    $('#pk').innerHTML = tile('Neodgovoreni', sviSad.length) + tile('Odgovoreni', svi.filter(function (u) { return u.stanje === 'ponuda' || u.stanje === 'u_dogovoru' || u.stanje === 'ceka_uplatu'; }).length) +
+      tile('Potvrđeni', svi.filter(function (u) { return u.stanje === 'potvrdjeno'; }).length) +
+      tile('Prosječno do odgovora', leadMed == null ? '–' : Math.round(leadMed * 10) / 10 + ' h', 'zadnjih 28 dana') +
+      '<div><span class="l">Leadovi, 28 dana</span><span class="v">' + (lead28 == null ? '–' : lead28) + '</span><a class="btn malo" href="/leadovi.html">Leadovi</a></div>';
+    var opcKanal = [['svi', 'Svi'], ['email', 'Mail'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['whatsapp', 'WhatsApp']].map(function (x) { return { attr: 'data-f="kanal:' + x[0] + '"', tekst: x[1] + ' (' + brojKanal(x[0]) + ')', aktivno: fil.kanal === x[0] }; });
+    $('#filtri').innerHTML = BIRAC.html({ naslov: 'Prikaži', opcije: [{ attr: 'data-f="prikazi:neodgovoreni"', tekst: 'Neodgovoreni', aktivno: fil.prikazi === 'neodgovoreni' }, { attr: 'data-f="prikazi:svi"', tekst: 'Svi', aktivno: fil.prikazi === 'svi' }] }) +
+      BIRAC.html({ naslov: 'Kanal', opcije: opcKanal });
+    var l = svi.filter(function (u) { return fil.kanal === 'svi' || (u.kanal || 'email') === fil.kanal; });
     var sad = l.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; });
     var otv = l.filter(function (u) { return sad.indexOf(u) < 0 && ZATVORENO.indexOf(u.stanje) < 0; });
     var zat = l.filter(function (u) { return ZATVORENO.indexOf(u.stanje) >= 0; });
     var min = podaci.veza ? Math.round((Date.now() - Date.parse(podaci.veza)) / 60000) : null;
     var veza = $('#veza');
     veza.textContent = min == null ? 'Gmail još nije spojen.' : min > 30 ? 'Gmail se nije javio ' + (min > 120 ? Math.round(min / 60) + ' h' : min + ' min') + '. Podaci mogu biti stari, a poruke ne odlaze.' : 'Gmail provjeren prije ' + min + ' min. Ništa se ne šalje bez klika.';
-    $('#popis').innerHTML = (grupa('Treba napraviti', sad) || '<p class="prazno">Ništa ne čeka.</p>') + grupa('Otvoreno', otv) + grupa('Zatvoreno', zat, true);
+    $('#popis').innerHTML = (grupa('Treba napraviti', sad) || '<p class="prazno">Ništa ne čeka.</p>') + (fil.prikazi === 'svi' ? grupa('Otvoreno', otv) + grupa('Zatvoreno', zat, true) : '');
   }
 
   function ucitaj() {
+    var dan = function (n) { return new Date(Date.now() + n * 86400000).toISOString().slice(0, 10); };
+    P.api('GET', '/api/leadovi?od=' + dan(-28) + '&do=' + dan(0)).then(function (d) { leadMed = d.medijanOdgovoraSati; lead28 = d.leadovi.length; if (podaci) crtaj(); }).catch(function () {});
     return P.api('GET', '/api/upiti').then(function (d) { podaci = d; crtaj(); }).catch(function (e) { $('#popis').innerHTML = '<p class="poruka greska">' + esc(e.message) + '</p>'; });
   }
   function radi(put, tijelo, gumb) {
@@ -113,20 +140,34 @@
     if (n) otvoreni['n' + n] = d.open;
     if (p) otvoreni['p' + p] = d.open;
   }, true);
+  $('#filtri').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return;
+    var p = b.getAttribute('data-f').split(':'); fil[p[0]] = p[1]; crtaj();
+  });
   $('#popis').addEventListener('click', function (e) {
     var g = e.target.closest('button'); if (!g) return;
     var id = g.getAttribute('data-posalji');
     if (id) {
       var u = podaci.upiti.filter(function (x) { return x.id === id; })[0];
-      if (!confirm('Poslati poruku na ' + u.email + '?')) return;
+      if (!confirm('Poslati poruku na ' + (u.kanal && u.kanal !== 'email' ? KANAL[u.kanal] : u.email) + '?')) return;
       var tekst = document.getElementById('t-' + id).value;
       return radi('/api/upiti/' + id + '/posalji', { vrsta: g.getAttribute('data-vrsta'), tekst: tekst }, g);
+    }
+    if (g.hasAttribute('data-kopiraj')) {
+      var polje = document.getElementById('t-' + g.getAttribute('data-kopiraj'));
+      navigator.clipboard.writeText(polje.value).then(function () { g.textContent = 'Kopirano'; }).catch(function () { polje.select(); });
+      return;
     }
     if (g.hasAttribute('data-oznaka')) return radi('/api/upiti/' + g.getAttribute('data-id') + '/oznaka', { oznaka: g.getAttribute('data-oznaka') || null }, g);
     if (g.hasAttribute('data-otkazi')) return radi('/api/upiti-slanje/' + g.getAttribute('data-otkazi') + '/otkazi', {}, g);
     if (g.hasAttribute('data-obrisi') && confirm('Trajno obrisati ime, kontakt i poruke ovog upita s ploče? Mail u Gmailu ostaje.')) return radi('/api/upiti/' + g.getAttribute('data-obrisi') + '/obrisi', {}, g);
   });
   $('#osvjezi').addEventListener('click', ucitaj);
+  $('#pripremi').addEventListener('click', function () {
+    var g = this; g.disabled = true;
+    P.api('POST', '/api/upiti/nacrti', {}).then(function () { P.poruka($('#status'), 'Agent Upiti radi. Osvježi za minutu.'); })
+      .catch(function (e) { P.poruka($('#status'), e.message, 'greska'); }).then(function () { g.disabled = false; });
+  });
   ucitaj();
 })();
 </script>

@@ -33,8 +33,13 @@ dostavu i njezinu cijenu, tržište, kanale, istaknute poruke, razinu.
 
 ## Izlaz (sve kroz alate; ništa drugo ne postoji)
 
+0. Konkurente potvrđuje ili odbija vlasnik na ploči (Izvještaji → Konkurencija). Pratiš samo one koje je vlasnik potvrdio; tek „prijedloge” ne
+   provjeravaš. Odbijene ne predlaži ponovno, osim ako im se poslovanje promijenilo (tada ih ponovno predloži i u `opis` napiši što se promijenilo).
+   Novog igrača predlažeš novim redom: `azuriraj_konkurenta` s poljima `naziv`, `opis` (zašto je konkurent, jedna rečenica), `proizvod`
+   (što nudi), `cijena_tekst`, `web`, po mogućnosti `cjenik_url`, `profil_url` i `stavke_json` (parovi [naziv, cijena] koje si našao).
+   Polje `stanje` ne šalješ: novi red automatski postaje prijedlog.
 1. Za svaku **potvrđenu** promjenu pozovi `azuriraj_konkurenta` (`id` postojećeg retka; u `polja` samo
-   ono što se promijenilo, uz `provjereno` = današnji datum GGGG-MM-DD). Polja `usporedba` i `prednosti`
+   ono što se promijenilo, uz `novo` (jedna rečenica što je novo, ili „Bez promjene”) i `provjereno` = današnji datum GGGG-MM-DD). Polja `usporedba` i `prednosti`
    šalji cijela (JSON), ne dijelom. Novog igrača dodaj novim `id`-jem (mala slova i crtice) i `naziv`om.
    **Naš red (`mi`) ne mijenjaš.**
 2. Za svaku promjenu cijene konkurenta pozovi `dodaj_aktivnost` (jedna rečenica, s poveznicom).

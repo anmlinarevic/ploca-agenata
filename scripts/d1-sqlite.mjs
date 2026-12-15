@@ -19,8 +19,9 @@ export function d1(db) {
     prepare: st,
     async batch(lista) {
       db.exec('BEGIN');
-      try { lista.forEach((s) => s._sync()); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-      return lista.map(() => ({ success: true }));
+      let rez;
+      try { rez = lista.map((s) => s._sync()); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return rez.map((r) => ({ success: true, meta: { changes: Number(r?.changes ?? 0) } }));
     },
   };
 }

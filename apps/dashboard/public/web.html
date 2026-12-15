@@ -137,8 +137,23 @@ table.gsc td.tekst { overflow-wrap: anywhere; }
     </div>
   </div>
 
-  <section class="kartica okvir"><div class="okvir-glava"><div><h2>Pull requestovi</h2><span class="sitno">Prijedlozi izmjena stranice od agenata i Claude Codea.</span></div><span class="chip neutral">nije spojeno</span></div>
-    <p class="sitno" style="margin:0">Kad se spoji GitHub (samo čitanje), ovdje su otvoreni pull requestovi koji čekaju tvoj pregled.</p></section>
+  <section class="kartica okvir" aria-labelledby="h-pr"><div class="okvir-glava"><div><h2 id="h-pr">Prijedlozi izmjena stranice</h2><span class="sitno">Pull requestovi agenata. Na stranicu idu tek kad ih spojiš.</span></div><span class="chip nepoznato" id="pr-stanje">…</span></div>
+    <p class="poruka" id="pr-poruka" aria-live="polite" style="margin:0"></p>
+    <div id="pr-popis"><p class="prazno">Učitavam…</p></div></section>
+
+  <section class="kartica okvir" aria-labelledby="h-webovi"><div class="okvir-glava"><div><h2 id="h-webovi">Naše web stranice</h2><span class="sitno">Search Console (28 dana), Google Analytics (samo posjeti s prihvaćenom analitikom) i brzina na mobitelu.</span></div><button class="btn malo" type="button" id="web-osvjezi">Osvježi</button></div>
+    <div id="web-popis"></div>
+    <details><summary>Dodaj ili uredi stranicu</summary>
+      <div class="mreza-polja" style="margin-top:10px">
+        <div class="polje"><label for="w-domena">Domena</label><input id="w-domena" placeholder="piccoliniplay.hr"></div>
+        <div class="polje"><label for="w-naziv">Naziv</label><input id="w-naziv"></div>
+        <div class="polje"><label for="w-gsc">Search Console svojstvo</label><input id="w-gsc" placeholder="sc-domain:piccoliniplay.hr"></div>
+        <div class="polje"><label for="w-ga4">GA4 id svojstva</label><input id="w-ga4" inputmode="numeric"></div>
+        <div class="polje"><label for="w-repo">GitHub repozitorij</label><input id="w-repo" placeholder="vlasnik/naziv"></div>
+      </div>
+      <div class="kontrole" style="margin-top:10px"><button class="btn glavni" type="button" id="w-spremi">Spremi</button></div>
+    </details>
+  </section>
   <section class="kartica okvir" aria-labelledby="h-zadaci">
     <div class="okvir-glava"><div><h2 id="h-zadaci">Zadaci odjela</h2><span class="sitno">Zadaci i odluke agenata koji rade za Web (SEO, opći zadaci).</span></div><a class="sitno" href="/#svi">Svi zadaci</a></div>
     <div id="zadaci"><p class="prazno">Učitavam…</p></div>
@@ -268,6 +283,60 @@ table.gsc td.tekst { overflow-wrap: anywhere; }
       return ucitaj().then(function () { P.poruka($('#gsc-poruka'), 'Upita, stranica i zemalja: ' + r.stavki + ', provjerenih adresa: ' + r.provjereno + '.', 'ok'); });
     }).catch(function (err) { P.poruka($('#gsc-poruka'), err.message, 'greska'); return ucitaj().catch(function () {}); }).then(function () { b.disabled = false; });
   };
-  RAZ.init($('#razdoblje'), { dostupno: ['1', '7', '28', '90', '180', '365'], skrijRaspon: true, odgoda: 2, onChange: promijeniRazdoblje });
+  RAZ.init($('#razdoblje'), { dostupno: ['1', '7', '28', '90', '180', 'ytd', '365', 'sve'], skrijRaspon: true, odgoda: 2, onChange: promijeniRazdoblje });
+  // ---- Prijedlozi stranice i više web stranica ----
+  var PR = { otvoren: ['Čeka tebe', 'kriticno'], spojen: ['Objavljeno', 'ok'], zatvoren: ['Zatvoreno', 'nepoznato'] };
+  var sigurno = function (u) { return /^https:\/\//.test(String(u || '')) ? u : ''; };
+  function prKartica(w, p) {
+    var st = p.status === 'otvoren' && p.vraceno ? ['Vraćeno, agent ispravlja', 'uskoro'] : PR[p.status] || [p.status, ''];
+    var veze = [sigurno(p.pregled_url) ? '<a href="' + esc(p.pregled_url) + '" target="_blank" rel="noopener">Pregled stranice</a>' : '', sigurno(p.url) ? '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">GitHub #' + p.broj + '</a>' : ''].filter(Boolean).join(' · ');
+    var g = function (r, t, gl) { return '<button class="btn malo' + (gl ? ' glavni' : '') + '" type="button" data-pr="' + r + '" data-web="' + esc(w.id) + '" data-broj="' + p.broj + '">' + t + '</button>'; };
+    return '<div style="border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:4px"><div class="oznake"><span class="chip ' + st[1] + '">' + st[0] + '</span> <b>' + esc(p.naslov) + '</b></div>' +
+      '<span class="sitno">' + esc(p.opis || '') + '</span><span class="sitno">' + esc((p.datoteke || []).join(', ')) + (veze ? ' · ' + veze : '') + '</span>' +
+      (p.komentar ? '<span class="sitno">Tvoj komentar: ' + esc(p.komentar) + '</span>' : '') +
+      (p.status === 'otvoren' ? '<div class="kontrole">' + g('spoji', 'Spoji i objavi', true) + g('vrati', 'Vrati s komentarom') + g('zatvori', 'Odbaci') + '</div>' : '') + '</div>';
+  }
+  var broj = function (x) { return x == null ? '–' : P.broj(x); };
+  function webKartica(w) {
+    var m = w.mjere || {}, gs = m.gsc, ga = m.ga4, br = m.brzina;
+    var t = function (ton, n, v, o) { return '<div class="kartica kpi ton-' + ton + '"><span class="naziv">' + n + '</span><span class="broj">' + v + '</span>' + (o ? '<span class="opis">' + o + '</span>' : '') + '</div>'; };
+    var greske = [gs, ga, br].filter(function (x) { return x && x.greska; }).map(function (x) { return '<p class="poruka greska" style="margin:0">' + esc(x.greska) + '</p>'; }).join('');
+    var izv = ga && ga.izvori ? ga.izvori.slice(0, 3).map(function (i) { return esc(i.naziv) + ' ' + broj(i.posjeti) + (i.upiti ? ' (' + i.upiti + ' upit)' : ''); }).join(' · ') : '';
+    return '<div style="border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:17px">' + esc(w.naziv) + ' <span class="sitno">' + esc(w.domena) + '</span></h3><div class="kpi-red">' +
+      t('plavo', 'Posjeti', ga ? broj(ga.posjeti) : '–', izv || 'zadnjih 28 dana') +
+      t('plavo', 'Klikovi s Googlea', gs ? broj(gs.klikovi) : '–', gs ? broj(gs.pojavljivanja) + ' pojavljivanja' : '') +
+      t('plavo', 'Prosječna pozicija', gs ? broj(gs.pozicija) : '–', 'manje je bolje') +
+      t('plavo', 'Brzina na mobitelu', br && br.ocjena != null ? br.ocjena + '/100' : '–', br && br.lcp ? 'najveći sadržaj ' + esc(br.lcp) : '') + '</div>' + greske + '</div>';
+  }
+  function ucitajWebove() {
+    return P.api('GET', '/api/webovi').then(function (d) {
+      $('#pr-stanje').textContent = d.github ? 'GitHub spojen' : 'GitHub nije spojen';
+      $('#pr-stanje').className = 'chip ' + (d.github ? 'ok' : 'nepoznato');
+      var svi = [];
+      d.webovi.forEach(function (w) { (w.prs || []).forEach(function (p) { svi.push(prKartica(w, p)); }); });
+      $('#pr-popis').innerHTML = svi.join('') || '<p class="prazno">Još nema prijedloga.</p>';
+      $('#web-popis').innerHTML = d.webovi.map(webKartica).join('') || '<p class="prazno">Nema upisanih stranica.</p>';
+    }).catch(function (e) { $('#pr-popis').innerHTML = '<p class="poruka greska">' + esc(e.message) + '</p>'; });
+  }
+  $('#pr-popis').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pr]'); if (!b) return;
+    var r = b.getAttribute('data-pr'), t = {};
+    if (r === 'spoji' && !confirm('Objaviti na stranici? Izmjena ide na živi web.')) return;
+    if (r === 'vrati') { t.komentar = prompt('Što promijeniti?', ''); if (!t.komentar) return; }
+    if (r === 'zatvori') { if (!confirm('Odbaciti prijedlog?')) return; t.komentar = ''; }
+    b.disabled = true; P.poruka($('#pr-poruka'), 'Radim…');
+    P.api('POST', '/api/pr/' + b.getAttribute('data-web') + '/' + b.getAttribute('data-broj') + '/' + r, t)
+      .then(function () { P.poruka($('#pr-poruka'), r === 'spoji' ? 'Spojeno. Stranica se objavljuje za minutu-dvije.' : '', 'ok'); return ucitajWebove(); })
+      .catch(function (x) { b.disabled = false; P.poruka($('#pr-poruka'), x.message, 'greska'); });
+  });
+  $('#web-osvjezi').addEventListener('click', function () {
+    var b = this; b.disabled = true;
+    P.api('POST', '/api/webovi/osvjezi', {}).then(ucitajWebove).catch(function (x) { P.poruka($('#pr-poruka'), x.message, 'greska'); }).then(function () { b.disabled = false; });
+  });
+  $('#w-spremi').addEventListener('click', function () {
+    P.api('POST', '/api/webovi', { domena: $('#w-domena').value, naziv: $('#w-naziv').value, gsc_svojstvo: $('#w-gsc').value, ga4_svojstvo: $('#w-ga4').value, repo: $('#w-repo').value })
+      .then(ucitajWebove).catch(function (x) { P.poruka($('#pr-poruka'), x.message, 'greska'); });
+  });
+  ucitajWebove();
 })();
 </script>

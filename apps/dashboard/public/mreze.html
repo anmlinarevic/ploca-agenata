@@ -5,6 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
 <title>Mreže i marketing</title>
+<meta name="opis-stranice" content="Brojke po tipu mreže. Klikni na box da vidiš detalje po računu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&family=Rubik:wght@800&display=swap">
@@ -119,6 +120,39 @@ table.racuni tr.mreza-red td { background: var(--accent-soft); font-size: 12px; 
 .graf svg { display: block; width: 100%; height: auto; overflow: visible; }
 .oblacic { position: absolute; pointer-events: none; background: var(--white); border: 1px solid var(--line-strong); border-radius: 3px; padding: 4px 9px; font-size: 13px; box-shadow: var(--shadow-jastuk); white-space: nowrap; transform: translate(-50%, -125%); z-index: 2; }
 select.mali { border: 1px solid var(--line-strong); border-radius: 3px; background: var(--white); padding: 6px 8px; font-size: 14px; }
+/* Pregled mreža prema prototipu */
+.plbl { font-size: 11.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); margin-right: 4px; }
+.pchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pchip { font: inherit; font-size: 13.5px; padding: 5px 13px; border: 1px solid var(--line); border-radius: 3px; background: var(--white); color: var(--ink-mid); cursor: pointer; }
+.pchip:hover { border-color: var(--line-strong); }
+.pchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+#traka { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#traka[hidden] { display: none; }
+.pm-kartica { --ton: #0866ff; --ton-soft: #ebf3ff; background: var(--white); border: 1px solid var(--line); border-top: 4px solid var(--ton); border-radius: 4px; padding: 16px 18px 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.pm-kartica > header { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; }
+.pm-kartica h2 { font-size: 21px; color: var(--ton); }
+.pm-kartica.mr-facebook { --ton: #0866ff; --ton-soft: #ebf3ff; }
+.pm-kartica.mr-instagram { --ton: #c13584; --ton-soft: #fcedf5; --traka: linear-gradient(90deg, #405de6, #833ab4, #c13584, #fd1d1d, #fcaf45); border-top-color: transparent; background: var(--traka) 0 0 / 100% 4px no-repeat border-box, var(--white); }
+.pm-kartica.mr-tiktok { --ton: #010101; --ton-soft: #f3f3f4; --traka: linear-gradient(90deg, #25f4ee 50%, #fe2c55 50%); border-top-color: transparent; background: var(--traka) 0 0 / 100% 4px no-repeat border-box, var(--white); }
+.pm-kartica:not([class*="mr-"]) { --ton: var(--ink); border-top: 1px solid var(--line); }
+.mkpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; }
+.mbox { background: var(--ton-soft); border: 1px solid var(--line); border-top: 4px solid var(--ton); border-radius: 4px; padding: 14px 16px; display: grid; gap: 2px; align-content: start; justify-items: start; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.mr-instagram .mbox, .mr-tiktok .mbox { border-top-color: transparent; background: var(--traka) 0 0 / 100% 4px no-repeat border-box, var(--ton-soft); }
+.mbox:hover { border-color: var(--ton); }
+.mbox[aria-expanded="true"] { border-color: var(--ton); box-shadow: 0 0 0 2px var(--ton); }
+.mbox .l { font-size: 13px; color: var(--ink-soft); }
+.mbox .v { font-family: var(--font-display); font-size: 30px; line-height: 1.1; font-weight: 600; color: var(--ton); font-variant-numeric: tabular-nums; }
+.razl { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.razl.gore { color: var(--kadulja); } .razl.dolje { color: var(--danger); } .razl.isto { color: var(--ink-soft); }
+.pm-tabl { overflow-x: auto; }
+.pm-tabl table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pm-tabl th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pm-tabl td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.pm-tabl th.d, .pm-tabl td.d { text-align: right; }
+.zakljucci { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-mid); font-size: 14.4px; }
+.zakljucci b { color: var(--ink); }
+.pm-upr > summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+.pm-upr-t { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
 .akcije-racuna { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 </style>
@@ -129,10 +163,9 @@ select.mali { border: 1px solid var(--line-strong); border-radius: 3px; backgrou
       <div style="display:flex;flex-direction:column;gap:6px">
         <span class="nadnaslov">Odjel · <span id="zakupac">mreže i marketing</span></span>
         <h1>Mreže i marketing</h1>
-        <span class="sitno">Facebook, Instagram i TikTok osvježavaju se svakih 6 sati. Ploča samo čita: ništa ne objavljuje, ne čita poruke i ne odgovara na komentare.</span>
       </div>
     </div>
-    <div class="mtabovi" id="tabovi" role="tablist" aria-label="Mreže"></div>
+    <div class="mtabovi" id="tabovi" role="tablist" aria-label="Mreže" hidden></div>
   </div>
 </header>
 
@@ -145,17 +178,6 @@ select.mali { border: 1px solid var(--line-strong); border-radius: 3px; backgrou
   <div id="status-mjesto"></div>
   <div id="sadrzaj" style="display:flex;flex-direction:column;gap:28px"></div>
 
-  <section id="marketing" aria-labelledby="h-marketing" style="display:flex;flex-direction:column;gap:12px">
-    <h2 id="h-marketing" style="font-size:24px">Marketing</h2>
-    <div class="marketing-veze">
-      <a class="kartica okvir" href="/objave.html"><b>Objave</b><span class="sitno" id="veza-objave">Tjedni plan i objave koje izrađuje Claude, a ti odobravaš.</span></a>
-      <a class="kartica okvir" href="/knjiznica.html"><b>Knjižnica materijala</b><span class="sitno">Tvoje snimke i fotografije za objave, s oznakom smiju li van.</span></a>
-      <a class="kartica okvir" href="/#odluke"><b>Odluke marketinga</b><span class="sitno">Prijedlozi SEO-a, AI vidljivosti, sadržaja, lokalnog i konkurencije koje odobravaš.</span></a>
-      <a class="kartica okvir" href="/#napredak"><b>Napredak plana</b><span class="sitno">Faze marketinškog plana i što je gotovo.</span></a>
-      <a class="kartica okvir" href="/#konkurencija"><b>Konkurencija</b><span class="sitno">Usporedba cijena i ponude. Način traženja konkurencije se redefinira.</span></a>
-      <a class="kartica okvir" href="/#brojke"><b>Tjedne brojke</b><span class="sitno">Upiti, narudžbe i izvori kupaca koje upisuješ tjedno.</span></a>
-    </div>
-  </section>
 </main>
 
 <script src="zajednicko.js"></script>

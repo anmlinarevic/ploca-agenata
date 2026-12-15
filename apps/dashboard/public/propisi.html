@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Propisi i obveze</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  #status:empty { display: none; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Uprava · <span id="zakupac"></span></span>
+        <h1>Propisi i obveze</h1>
+      </div>
+      <div class="kontrole"><a class="btn" href="/financije.html">Financije</a></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <section class="kartica okvir"><h2>Paušal: prag i razred</h2><div id="prag"></div></section>
+  <section class="kartica okvir"><h2>Razredi paušalnog poreza</h2><div id="razredi"></div></section>
+  <section class="kartica okvir"><h2>Rokovi</h2><p class="sitno">Zadane rokove provjeri jednom s knjigovođom, pa klikni „Provjereno”.</p><div id="popis"><p class="prazno">Učitavam…</p></div></section>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  var raspon = function (r) { return r.iznadPraga ? 'iznad 60.000 €' : (r.od ? eur(r.od) : '0 €') + ' – ' + eur(r.do); };
+  function red(n, v) { return '<div class="red"><span>' + n + '</span><b>' + v + '</b></div>'; }
+  function razred(z) {
+    var r = z.razred, h = '<div style="margin-top:14px">';
+    if (r.iznadPraga) h += '<p class="poruka greska">Primici su iznad 60.000 €: izlaz iz paušala i ulazak u PDV. Javi se knjigovođi.</p>';
+    else {
+      h += red('Razred za ' + z.godina + '. prema dosadašnjim primicima', r.broj + '. (' + raspon(r) + ')') + red('Godišnji paušalni porez', eur(r.porez)) + red('Predujam po tromjesečju', eur(r.predujam)) +
+        red('Do kraja razreda', eur(r.doGranice) + (r.sljedeci ? ' (zatim ' + r.sljedeci.broj + '. razred, ' + eur(r.sljedeci.porez) + ' godišnje)' : ' (zatim izlaz iz paušala)'));
+    }
+    if (z.projekcija && z.projekcija.razred) {
+      var pr = z.projekcija.razred;
+      h += red('Procjena primitaka za cijelu godinu', eur(z.projekcija.iznos) + (pr.iznadPraga ? ' (iznad praga)' : ', ' + pr.broj + '. razred, porez ' + eur(pr.porez)));
+    }
+    if (z.prosla) h += red('Prošla godina (' + z.prosla.godina + '.)', eur(z.prosla.primici) + (z.prosla.razred.iznadPraga ? ', iznad praga' : ', ' + z.prosla.razred.broj + '. razred, porez ' + eur(z.prosla.razred.porez)));
+    var dp = z.doprinosi;
+    h += red('Doprinosi mjesečno' + (dp.mjesecno == null ? '' : ' (' + z.godina + '.)'), dp.mjesecno == null ? 'osnovica se objavljuje krajem godine, koeficijent ' + (dp.koeficijent == null ? '–' : P.broj(dp.koeficijent, 2)) : eur(dp.mjesecno));
+    return h + '</div><ul class="sitno">' + z.napomene.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+  }
+  function crtajRazrede(z) {
+    $('#razredi').innerHTML = tablica(['Razred', 'Godišnji primici', 'Osnovica', 'Porez godišnje', 'Predujam'], z.tablica.razredi.map(function (r) {
+      var moj = !z.razred.iznadPraga && z.razred.broj === r.broj;
+      return [moj ? '<b>' + r.broj + '. ◀</b>' : r.broj + '.', raspon(r), eur(r.osnovica), eur(r.porez), eur(r.porez / 4)];
+    })) + '<p class="sitno">Tablica za ' + z.godina + '. (12 % na osnovicu). ' + (z.tablica.procjena ? 'Za ovu godinu službena tablica još nije upisana; vrijedi zadnja poznata. ' : '') +
+      'Izvori: <a href="' + esc(z.izvori.porezna) + '" target="_blank" rel="noopener">Porezna uprava</a>, <a href="' + esc(z.izvori.zakon) + '" target="_blank" rel="noopener">izmjene zakona (NN 142/26)</a>.</p>';
+  }
+  function ucitaj() {
+    P.api('GET', '/api/obveze').then(function (d) {
+      var p = d.prag;
+      $('#prag').innerHTML = '<div class="red"><span>Primici ove godine (s izvoda)</span><b>' + eur(p.primici) + ' od ' + eur(p.iznos) + '</b></div><div class="kap"><i style="width:' + Math.min(100, p.udio) + '%"></i></div>' +
+        '<p class="sitno">' + P.broj(p.udio) + ' % praga, ' + p.mjeseci + ' mjeseci s izvodom. Mjeseci bez izvoda nisu uključeni.</p>' + razred(d.pausal);
+      crtajRazrede(d.pausal);
+      $('#popis').innerHTML = tablica(['Obveza', 'Sljedeći rok', 'Provjereno', ''], d.obveze.map(function (o) {
+        return ['<b>' + esc(o.naziv) + '</b><br><span class="sitno">' + esc(o.opis || '') + '</span>' + (o.izvor_url ? ' <a class="sitno" href="' + esc(o.izvor_url) + '" target="_blank" rel="noopener">izvor</a>' : ''),
+          o.rok ? dmg(o.rok) + ' <span class="chip ' + (o.dana <= 7 ? 'kriticno' : o.dana <= 30 ? 'uskoro' : 'ok') + '">' + o.dana + ' d</span>' : '–',
+          o.provjereno ? dmg(o.provjereno) : '<span class="chip nepoznato">nije</span>',
+          '<button class="btn malo" type="button" data-id="' + o.id + '" data-sto="obavljeno">Obavljeno</button> <button class="btn malo" type="button" data-id="' + o.id + '" data-sto="provjereno">Provjereno</button>'];
+      }));
+    }).catch(greska);
+  }
+  $('#popis').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sto]'); if (!b) return;
+    var t = {}; t[b.getAttribute('data-sto')] = true;
+    P.api('POST', '/api/obveze/' + b.getAttribute('data-id'), t).then(ucitaj).catch(greska);
+  });
+  ucitaj();
+})();
+</script>

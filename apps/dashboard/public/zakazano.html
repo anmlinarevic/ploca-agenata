@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Zakazano</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  #status:empty { display: none; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Rad · <span id="zakupac"></span></span>
+        <h1>Zakazano</h1>
+      </div>
+      <div class="kontrole"><a class="btn" href="/#svi">Zadaci</a></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <section class="kartica okvir"><h2>Što slijedi</h2><div id="popis"><p class="prazno">Učitavam…</p></div></section>
+  <section class="kartica okvir"><h2>Zakaži</h2>
+    <div class="mreza-polja">
+      <div class="polje"><label for="f-vrsta">Vrsta</label><select id="f-vrsta"><option value="podsjetnik">Podsjetnik meni</option><option value="zadatak">Zadatak agentu</option></select></div>
+      <div class="polje"><label for="f-agent">Agent</label><select id="f-agent"></select></div>
+      <div class="polje"><label for="f-kad">Kada</label><input id="f-kad" type="datetime-local"></div>
+    </div>
+    <div class="polje"><label for="f-opis">Što</label><textarea id="f-opis"></textarea></div>
+    <div class="kontrole"><button class="btn glavni" type="button" id="spremi">Zakaži</button></div>
+  </section>
+  <section class="kartica okvir"><h2>Nedavno</h2><div id="povijest"></div></section>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  var VRSTA = { zadatak: 'Zadatak', podsjetnik: 'Podsjetnik', objava: 'Objava', rok: 'Rok', kampanja_start: 'Kampanja kreće', kampanja_kraj: 'Kampanja završava' };
+  var nazivA = function (id) { return id === 'ti' ? 'Ti' : (window.PL && window.PL.AG[id] && window.PL.AG[id].naziv) || id || '–'; };
+  var kad = function (s) { var d = new Date(s); return dmg(s) + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); };
+  function ucitaj() {
+    P.api('GET', '/api/zakazano').then(function (d) {
+      $('#popis').innerHTML = tablica(['Kada', 'Vrsta', 'Tko', 'Što', ''], d.zakazano.map(function (z) {
+        return [kad(z.kad), VRSTA[z.vrsta] || z.vrsta, esc(nazivA(z.agent)), esc(z.opis), /^(objava|obveza)-/.test(z.id) ? '' : '<button class="btn malo" type="button" data-otkazi="' + esc(z.id) + '">Otkaži</button>'];
+      }), 'Ništa nije zakazano.');
+      $('#povijest').innerHTML = tablica(['Kada', 'Tko', 'Što', 'Ishod'], d.povijest.map(function (z) { return [kad(z.kad), esc(nazivA(z.agent)), esc(z.opis), esc(z.status + (z.greska ? ': ' + z.greska : ''))]; }), 'Još ništa.');
+    }).catch(greska);
+  }
+  var agenti = ['marketing', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'web', 'trendovi', 'financije', 'materijal', 'propisi', 'koordinator'];
+  $('#f-agent').innerHTML = agenti.map(function (a) { return '<option value="' + a + '">' + esc(nazivA(a)) + '</option>'; }).join('');
+  var promijeni = function () { $('#f-agent').disabled = $('#f-vrsta').value !== 'zadatak'; };
+  $('#f-vrsta').addEventListener('change', promijeni); promijeni();
+  $('#spremi').addEventListener('click', function () {
+    var v = $('#f-vrsta').value, k = $('#f-kad').value;
+    if (!k) return javi('Odaberi vrijeme.', 'greska');
+    P.api('POST', '/api/zakazano', { vrsta: v, agent: v === 'zadatak' ? $('#f-agent').value : null, kad: new Date(k).toISOString(), opis: $('#f-opis').value }).then(function () { $('#f-opis').value = ''; javi('Zakazano.', 'ok'); ucitaj(); }).catch(greska);
+  });
+  $('#popis').addEventListener('click', function (e) { var b = e.target.closest('[data-otkazi]'); if (b && confirm('Otkazati?')) P.api('POST', '/api/zakazano/' + b.getAttribute('data-otkazi') + '/otkazi', {}).then(ucitaj).catch(greska); });
+  ucitaj();
+})();
+</script>

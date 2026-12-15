@@ -54,7 +54,7 @@ const tKoord = izdaj('koordinator', pepperTest);
 const tKonk = izdaj('konkurencija', pepperTest);
 const tSeo = izdaj('seo', pepperTest);
 const tKreator = izdaj('kreator', pepperTest);
-const agentTokeni = { piccolini: Object.fromEntries(['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'analiticar'].map((a) => [a, izdaj(a, pepperMcp)])) };
+const agentTokeni = { piccolini: Object.fromEntries(['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'marketing', 'web', 'trendovi', 'upiti', 'financije', 'materijal', 'propisi'].map((a) => [a, izdaj(a, pepperMcp)])) };
 
 const korisnik = (...a) => spawnSync('node', ['scripts/novi-korisnik.mjs', ...a], { encoding: 'utf8' }).stdout;
 writeFileSync('tenants/piccolini/token-test-korisnici.sql',
@@ -72,7 +72,9 @@ writeFileSync('apps/izvrsitelj/.dev.vars',
   `ANTHROPIC_API_KEY=test-kljuc\nANTHROPIC_BASE_URL=http://localhost:8790\nINTERNI_KLJUC=test-interni\nAGENT_TOKENS='${JSON.stringify(agentTokeni)}'\n`);
 
 const procesi = [];
-const pokreni = (args) => { const p = spawn('npx', args, { shell: true, stdio: 'ignore' }); procesi.push(p); return p; };
+// Na Linuxu/macOS-u proces dobiva svoju grupu, da se gašenjem ugase i wrangler i workerd ispod njega.
+const WIN = process.platform === 'win32';
+const pokreni = (args) => { const p = spawn('npx', args, { shell: true, stdio: 'ignore', detached: !WIN }); procesi.push(p); return p; };
 const cekaj = async (url) => {
   for (let i = 0; i < 50; i++) {
     try { if ((await fetch(url)).status < 500) return true; } catch { /* još se diže */ }
@@ -80,7 +82,10 @@ const cekaj = async (url) => {
   }
   return false;
 };
-const ugasi = () => procesi.forEach((p) => spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { shell: true }));
+const ugasi = () => procesi.forEach((p) => {
+  if (WIN) spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { shell: true });
+  else { try { process.kill(-p.pid); } catch { try { p.kill(); } catch { /* već ugašen */ } } }
+});
 const node = (skripta, env = {}, args = []) =>
   spawnSync('node', [skripta, ...args], { stdio: 'inherit', env: { ...process.env, ...env } }).status ?? 1;
 
@@ -89,11 +94,13 @@ procesi.push(spawn('node', ['scripts/fake-parra.mjs'], { stdio: 'ignore' }));
 procesi.push(spawn('node', ['scripts/fake-meta.mjs'], { stdio: 'ignore' }));
 procesi.push(spawn('node', ['scripts/fake-gsc.mjs'], { stdio: 'ignore', env: { ...process.env, GSC_JAVNI: gscPar.publicKey } }));
 pokreni(['wrangler', 'dev', '--config', 'apps/mcp/wrangler.jsonc', '--port', MCPP, '--persist-to', DB_STATE, '--var', `TOKEN_PEPPER:${pepperTest}`]);
+// Drugi server tek kad prvi radi: istodobno pokretanje na Linuxu zna javiti „Address already in use”.
+const mcpRadi = await cekaj(M_URL + '/health');
 pokreni(['wrangler', 'dev', '-c', 'apps/dashboard/wrangler.jsonc', '-c', 'apps/izvrsitelj/wrangler.jsonc', '-c', 'apps/mcp/wrangler.jsonc',
   '--port', PLOCA, '--persist-to', DB_STATE]);
 
 let kod = 1;
-if ((await cekaj(M_URL + '/health')) && (await cekaj(P_URL + '/')) && (await cekaj('http://localhost:8790/zahtjevi'))) {
+if (mcpRadi && (await cekaj(P_URL + '/')) && (await cekaj('http://localhost:8790/zahtjevi'))) {
   kod = node('scripts/poslovanje-test.mjs')
     || node('scripts/tiktok-test.mjs')
     || node('scripts/smoke-test.mjs', { URL: M_URL, TOKEN: tKoord, TOKEN_KONK: tKonk, TOKEN_SEO: tSeo })

@@ -21,7 +21,7 @@ ne predlažu se sniženja, akcije ni precrtane cijene.
 - Web piccoliniplay.hr: `/banneri`, `/softplay`, `/cjenik`, `/kontakt`, `/vodici/…`.
 - Instagram: @piccolini.sivanje (banneri) i @piccolini.softplay (igraonica). Facebook: Piccolini Šivanje (banneri) i Piccolini Play
   (oboje). TikTok @piccolini.play: objave priprema Claude Code, a vlasnik ih odobrava na stranici Objave.
-- Upiti stižu e-mailom i porukama. Agenti ih ne vide i nikome ne odgovaraju.
+- Upiti stižu e-mailom i porukama s Instagrama, Facebooka i WhatsAppa. Samo agent Upiti priprema nacrte; nitko ne šalje bez vlasnika.
 
 ## Sezone
 

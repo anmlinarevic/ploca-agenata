@@ -21,7 +21,7 @@ const tekstOdgovora = (content) => content.filter((b) => b.type === 'text').map(
 
 /** `poruke`: početni razgovor (npr. zadnje poruke vlasnika i koordinatora); bez njega je jedina poruka `zadatak`.
  * @returns {Promise<{status, rezultat, greska, koraka, zbroj, trosak, model}>} */
-export async function pokreniAgenta({ env, definicija, token, zadatak, poruke: pocetne, preostaloUsd, danas, nazivZakupca }) {
+export async function pokreniAgenta({ env, definicija, token, zadatak, poruke: pocetne, preostaloUsd, danas, nazivZakupca, dopune = '' }) {
   const model = definicija.model || env.MODEL || 'claude-sonnet-5-5';
   const effort = definicija.effort || env.EFFORT || 'medium';
   const c = cijene(env, model);
@@ -37,7 +37,7 @@ export async function pokreniAgenta({ env, definicija, token, zadatak, poruke: p
   if (web === true || web === 'dohvat') alati.push({ type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 20 });
 
   // Stalni dio (preambula, zajedničko, upute agenta) ide prvi da se sprema u cache; datum je na kraju.
-  const system = `${PREAMBULA}\n\n${ZAJEDNICKO}\n\n${definicija.prompt}\n\nDanas je ${danas}. Klijent: ${nazivZakupca}.`;
+  const system = `${PREAMBULA}\n\n${ZAJEDNICKO}\n\n${definicija.prompt}${dopune ? `\n\n${dopune}` : ''}\n\nDanas je ${danas}. Klijent: ${nazivZakupca}.`;
   const poruke = pocetne?.length ? [...pocetne] : [{ role: 'user', content: zadatak }];
   // Ako model odbije zahtjev, API ga sam ponovi na rezervnom modelu (server-side fallback). FALLBACKS=ne isključuje.
   const rezerva = env.FALLBACKS === 'ne' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };

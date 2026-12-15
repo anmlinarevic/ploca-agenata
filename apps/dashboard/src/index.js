@@ -4,6 +4,7 @@
 import { korisnik } from './auth.js';
 import { apiPoslovanje } from './poslovanje.js';
 import { apiObjave, posluziMedij, ucitajUKnjiznicu } from './objave.js';
+import { apiV3, cronV3, zadajIPokreni } from './v3.js';
 import { parraPodesena, sinkronizirajParru } from '../../../packages/poslovanje/parra.js';
 import { metaPodesena, sinkronizirajMetu } from '../../../packages/poslovanje/meta.js';
 import { gscNaRedu, sinkronizirajGsc } from '../../../packages/poslovanje/gsc.js';
@@ -15,7 +16,7 @@ const greska = (poruka, status = 400) => json({ greska: poruka }, status);
 const sada = () => new Date().toISOString();
 const novi = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const parse = (s) => { try { return s == null ? null : JSON.parse(s); } catch { return null; } };
-const AGENTI = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'materijal', 'claude'];
+const AGENTI = ['koordinator', 'marketing', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'web', 'trendovi', 'upiti', 'financije', 'materijal', 'propisi', 'claude'];
 // Diktiranje (Workers AI, oko 0,0005 USD po minuti zvuka). WAV 16 kHz mono je 32 kB u sekundi; 2 minute u base64 su oko 5,1 MB.
 const DIKTAT_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const DIKTAT_MAX_ZNAKOVA = 5_400_000;
@@ -148,6 +149,10 @@ async function api(request, env, u, tenant, putanja) {
     return x.ok ? json({ ok: true, pokretanje_id: x.pokretanje_id }) : greska(x.greska, x.status);
   };
 
+  const h = { json, greska, audit, dnevnik, novi, sada, zoviIzvrsitelj };
+  const v3 = await apiV3(request, env, u, tenant, putanja, body, h);
+  if (v3) return v3;
+
   // Diktiranje: preglednik pošalje WAV (base64), Whisper na Cloudflareu (Workers AI) vrati tekst. Zvuk se ne sprema.
   if (m === 'POST' && putanja === '/api/diktat') {
     if (!env.AI) return greska('Diktiranje nije spojeno (Workers AI).', 503);
@@ -243,20 +248,13 @@ async function api(request, env, u, tenant, putanja) {
     return json({ ok: true, koordinator: x.ok, poruka: x.ok ? null : x.greska });
   }
 
-  // Novi zadatak
+  // Novi zadatak: agent ga radi odmah. Ako izvršitelj nije spojen, ostaje „novo” i može se pokrenuti kasnije.
   if (m === 'POST' && putanja === '/api/zadaci') {
     if (!AGENTI.includes(body.agent)) return greska('Nepoznat agent');
-    const opis = tekst(body.opis, 'opis', 2000, true);
-    if (opis.trim().length < 5) return greska('Opiši zadatak u barem jednoj rečenici');
+    const opis = tekst(body.opis, 'opis', 2000, true).trim();
+    if (opis.length < 5) return greska('Opiši zadatak u barem jednoj rečenici');
     const rok = tekst(body.rok, 'rok', 10);
-    const id = novi();
-    await env.DB.batch([
-      env.DB.prepare(`INSERT INTO zadaci (id, tenant_id, opis, agent, rok, status, kreirano) VALUES (?, ?, ?, ?, ?, 'novo', ?)`)
-        .bind(id, tenant, opis.trim(), body.agent, rok, sada()),
-      audit(env, u, tenant, 'novi_zadatak', 'zadaci', id, null, { agent: body.agent, opis }),
-      dnevnik(env, tenant, `Novi zadatak za ${body.agent}: ${opis.slice(0, 120)}`),
-    ]);
-    return json({ id });
+    return json(await zadajIPokreni({ env, u, tenant, agent: body.agent, opis, rok, h, zovi: zoviIzvrsitelj }));
   }
 
   // Zatvori / otkaži zadatak
@@ -365,6 +363,7 @@ export default {
   // Search Console jednom dnevno uzima jedan krug od 30 minuta umjesto Parre (svaki izvor troši do 40 od 50 podzahtjeva po pozivu).
   // TikTok svakih 6 sati također uzima jedan krug umjesto Parre (do 9 podzahtjeva); Parra tada stigne 30 minuta kasnije.
   async scheduled(event, env, ctx) {
+    if (event?.cron === V3_CRON) { ctx.waitUntil(cronV3(env)); return; }
     if (event?.cron === META_CRON) {
       const t = env.META_ZAKUPAC || 'piccolini';
       if (metaPodesena(env, t)) ctx.waitUntil(sinkronizirajMetu(env, t));
@@ -379,3 +378,4 @@ export default {
   },
 };
 const META_CRON = '15 */6 * * *';
+const V3_CRON = '7,37 * * * *';

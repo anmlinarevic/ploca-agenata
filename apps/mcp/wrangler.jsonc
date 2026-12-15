@@ -22,7 +22,16 @@
   // Samo za POST /izvod: prosljeđivanje PDF izvoda izvršitelju.
   "services": [{ "binding": "EXEC", "service": "ploca-izvrsitelj" }],
   // Zakupac čije upite prima POST /upiti (docs/UPITI-SPAJANJE.md).
-  "vars": { "UPITI_ZAKUPAC": "piccolini" }
+  "vars": {
+    "UPITI_ZAKUPAC": "piccolini",
+    "WEB_ZAKUPAC": "piccolini",
+    "WEB_NAZIV": "Piccolini Play",
+    "WEB_DOMENA": "piccoliniplay.hr",
+    "WEB_REPO": "anmlinarevic/Tina-Obrt"
+  }
   // Secreti (ne idu u repozitorij): npx wrangler secret put TOKEN_PEPPER
   //   npx wrangler secret put UPITI_KLJUC   (dugačak nasumičan niz; isti u Google skripti za upite)
+  //   npx wrangler secret put GITHUB_TOKEN        (samo ako agenti smiju predlagati izmjene stranice)
+  //   npx wrangler secret put META_VERIFY_TOKEN   (bilo koji dugačak niz; isti u Meta aplikaciji)
+  //   npx wrangler secret put META_APP_SECRET     (App Secret Meta aplikacije)
 }

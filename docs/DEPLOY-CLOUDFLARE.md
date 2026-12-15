@@ -148,7 +148,7 @@ $json | npx wrangler secret put AGENT_TOKENS --config apps/izvrsitelj/wrangler.j
 Remove-Item Env:TOKEN_PEPPER
 ```
 
-Agent `oglasi` nema token jer je Faza 3 (ožujak 2027.); do tada ga ne uključuj u lanac. Tada ga dodaš u petlju i u `LANCI.mjesecni`.
+Od v3 agent `oglasi` je u tjednom lancu (`LANCI.tjedni`) i vodi kampanje unutar budžeta sa stranice Kampanje; dok je budžet 0, samo to javi. Token mu izdaje `scripts/tokeni-izvrsitelja.mjs` kao i ostalima.
 
 **Analitičar mreža (prosinac 2026.)** je u tjednom lancu (konkurencija, Analitičar mreža, koordinator). Lanac staje na agentu bez
 tokena, pa token za `analiticar` mora biti u `AGENT_TOKENS` prije deploya izvršitelja. Najlakše skriptom koja izda nove tokene za

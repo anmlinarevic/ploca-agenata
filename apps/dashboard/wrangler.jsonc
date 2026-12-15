@@ -40,7 +40,13 @@
     "ACCESS_TEAM_DOMAIN": "piccolini.cloudflareaccess.com",
     "PARRA_ZAKUPAC": "piccolini",
     "META_ZAKUPAC": "piccolini",
-    "GSC_ZAKUPAC": "piccolini"
+    "GSC_ZAKUPAC": "piccolini",
+    // Web stranica i pull requestovi (GITHUB_TOKEN je tajna). GA4_SVOJSTVO: brojčani id svojstva, upiši kad ga spojiš.
+    "WEB_ZAKUPAC": "piccolini",
+    "WEB_NAZIV": "Piccolini Play",
+    "WEB_DOMENA": "piccoliniplay.hr",
+    "WEB_REPO": "anmlinarevic/Tina-Obrt",
+    "GA4_SVOJSTVO": ""
   },
   // Parra (ponude i uplate, samo čitanje) svakih 30 minuta. Tajne upisuje vlasnik u svom terminalu:
   //   npx wrangler secret put PARRA_API_KLJUC --config apps/dashboard/wrangler.jsonc
@@ -53,6 +59,12 @@
   // Google Search Console (samo čitanje) jednom dnevno, umjesto jednog kruga Parre (upute: docs/GSC-SPAJANJE.md):
   //   Get-Content kljuc.json -Raw | npx wrangler secret put GSC_KLJUC --config apps/dashboard/wrangler.jsonc
   //   npx wrangler secret put GSC_SVOJSTVO --config apps/dashboard/wrangler.jsonc   (npr. sc-domain:piccoliniplay.hr)
-  "triggers": { "crons": ["*/30 * * * *", "15 */6 * * *"] }
+  // Oglasi osim Mete (svaki kanal je neovisan; bez pristupa ostaje ručan). Upute i koraci: docs/UPUTE-V3.md, dio B4a.
+  //   Google Ads:     GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_CUSTOMER_ID (+ GOOGLE_ADS_LOGIN_CUSTOMER_ID ako je račun pod voditeljskim)
+  //   ChatGPT oglasi: OPENAI_ADS_API_KEY
+  //   Pinterest:      PINTEREST_AD_ACCOUNT_ID, PINTEREST_BOARD_ID, te PINTEREST_TOKEN ili PINTEREST_APP_ID + PINTEREST_APP_SECRET + PINTEREST_REFRESH_TOKEN
+  //   npx wrangler secret put OPENAI_ADS_API_KEY --config apps/dashboard/wrangler.jsonc
+  // v3 (leadovi, pull requestovi, kampanje, brojke o webu) u zasebnom krugu 7 i 37 minuta, da ima svojih 50 podzahtjeva.
+  "triggers": { "crons": ["*/30 * * * *", "15 */6 * * *", "7,37 * * * *"] }
   // Lokalno: apps/dashboard/.dev.vars s DEV_USER=tvoj@email (NIKAD u produkciji).
 }

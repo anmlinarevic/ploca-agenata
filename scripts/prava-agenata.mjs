@@ -10,8 +10,9 @@ import { TOOLS as CITANJE } from '../apps/mcp/src/alati.js';
 import { POSLOVANJE } from '../apps/mcp/src/alati-poslovanje.js';
 import { PISANJE } from '../apps/mcp/src/alati-pisanje.js';
 import { OBJAVE } from '../apps/mcp/src/alati-objave.js';
+import { V3 } from '../apps/mcp/src/alati-v3.js';
 
-const POSTOJE = new Set([...CITANJE, ...POSLOVANJE, ...PISANJE, ...OBJAVE].map((t) => t.name));
+const POSTOJE = new Set([...CITANJE, ...POSLOVANJE, ...PISANJE, ...OBJAVE, ...V3].map((t) => t.name));
 
 /** Provjeri da svaki alat iz preseta postoji na MCP-u (tipfeler bi agentu tiho oduzeo alat). Vraća popis grešaka. */
 export function provjeriPresete(preseti = PRESETI) {

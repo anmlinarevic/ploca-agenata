@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Cjenik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  #status:empty { display: none; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  .tablica input[type=text],.tablica input[type=number],.tablica input:not([type]),.tablica select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:3px;min-width:70px}
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Prodaja · <span id="zakupac"></span></span>
+        <h1>Cjenik</h1>
+      </div>
+      <div class="kontrole"><button class="btn" type="button" id="uvezi">Uvezi s weba</button><a class="btn" href="/api/cjenik/parra.csv">Za Parru (CSV)</a><button class="btn glavni" type="button" id="objavi">Objavi na web</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <p class="sitno">Jedan izvor cijena. Kad ih promijeniš, klikni „Objavi na web”: agent Razvoj stranice napravi prijedlog izmjene (stranica cjenika, novi CSV i preusmjeravanje), koji spajaš pod Web. Parrin predložak za uvoz ima zaseban raspored stupaca; prenesi retke iz CSV-a u predložak.</p>
+  <section class="kartica okvir"><div class="red"><h2>Stavke</h2><button class="btn malo" type="button" id="nova">Nova stavka</button></div><div id="popis"></div></section>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  var stavke = [];
+  var U = { igraonica: 'Igraonica', sivanje: 'Šivanje', ostalo: 'Ostalo' };
+  var red = function (s) {
+    return ['<input data-k="naziv" value="' + esc(s.naziv) + '">', '<select data-k="usluga">' + Object.keys(U).map(function (k) { return '<option value="' + k + '"' + (k === s.usluga ? ' selected' : '') + '>' + U[k] + '</option>'; }).join('') + '</select>',
+      '<input data-k="jedinica" value="' + esc(s.jedinica || 'kom') + '" style="max-width:90px">', '<input data-k="cijena" type="number" step="0.01" min="0" value="' + s.cijena + '" style="max-width:110px">',
+      '<input data-k="aktivno" type="checkbox"' + (s.aktivno ? ' checked' : '') + '>', '<button class="btn malo" type="button" data-spremi="' + esc(s.id || '') + '">Spremi</button>'];
+  };
+  function crtaj() { $('#popis').innerHTML = tablica(['Naziv', 'Usluga', 'Jedinica', 'Cijena €', 'Aktivna', ''], stavke.map(red), 'Cjenik je prazan. Klikni „Uvezi s weba”.'); }
+  function ucitaj() { P.api('GET', '/api/cjenik').then(function (d) { stavke = d.stavke; crtaj(); }).catch(greska); }
+  $('#popis').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-spremi]'); if (!b) return;
+    var tr = b.closest('tr'), t = {};
+    if (b.getAttribute('data-spremi')) t.id = b.getAttribute('data-spremi');
+    tr.querySelectorAll('[data-k]').forEach(function (x) { t[x.getAttribute('data-k')] = x.type === 'checkbox' ? x.checked : x.value; });
+    P.api('POST', '/api/cjenik', t).then(function () { javi('Spremljeno. Na webu se mijenja tek kad klikneš „Objavi na web”.', 'ok'); ucitaj(); }).catch(greska);
+  });
+  $('#nova').addEventListener('click', function () { stavke.push({ naziv: '', usluga: 'sivanje', jedinica: 'kom', cijena: 0, aktivno: 1 }); crtaj(); });
+  $('#uvezi').addEventListener('click', function () { javi('Čitam cjenike s weba…'); P.api('POST', '/api/cjenik/uvezi', {}).then(function (d) { javi('Uvezeno stavki: ' + d.stavki, 'ok'); ucitaj(); }).catch(greska); });
+  $('#objavi').addEventListener('click', function () {
+    if (!confirm('Zadati agentu da pripremi izmjenu cijena na webu?')) return;
+    P.api('POST', '/api/cjenik/objavi', {}).then(function (d) { javi(d.zadatak.pokrenuto ? 'Agent radi. Prijedlog će se pojaviti pod Web.' : 'Zadatak je spremljen, ali nije pokrenut: ' + d.zadatak.greska, d.zadatak.pokrenuto ? 'ok' : 'greska'); }).catch(greska);
+  });
+  ucitaj();
+})();
+</script>
