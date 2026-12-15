@@ -606,7 +606,6 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     <div class="dio">
       <div class="blok-naslov"><div><h2>Svi agenti</h2><p class="sitno">Tko radi za koje odjele i koliko je potrošio ovaj mjesec. Upute agenata su u repozitoriju (packages/agenti); uređivanje na ploči dolazi s razgovorom s koordinatorom.</p></div></div>
       <div class="agenti-mreza" id="agenti-kartice"><p class="prazno">Učitavam…</p></div>
-      <div class="kartica okvir" style="padding:6px 14px"><div class="tablica-omot" id="agenti-odjeli"></div></div>
     </div>
     <div class="dio">
       <div class="blok-naslov"><div><h2>Pokretanja i trošak</h2><p class="sitno" id="potrosnja"></p></div></div>
@@ -1467,9 +1466,6 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
         '<div class="dno"><span>' + (a.vrsta === 'ai' ? (t ? esc(usd(t.usd)) + ' · ' + t.pokretanja + ' pokretanja ovaj mjesec' : 'ovaj mjesec bez pokretanja') : a.vrsta === 'pravila' ? 'bez troška' : 'još ne radi') + '</span>' +
         (a.vrsta === 'ai' && !a.bezUputa ? '<span>upute: packages/agenti/' + esc(a.id) + '.md</span>' : '') + '</div></div>';
     }).join('');
-    var odjeli = [{ id: 'uprava', naziv: 'Uprava' }].concat(window.PL.ODJELI);
-    $('#agenti-odjeli').innerHTML = '<table class="tablica matrica" style="min-width:620px"><thead><tr><th>Agent</th>' + odjeli.map(function (o) { return '<th>' + esc(o.naziv) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      window.PL.AGENTI.map(function (a) { return '<tr><td style="white-space:nowrap">' + esc(a.naziv) + '</td>' + odjeli.map(function (o) { return '<td>' + (a.odjeli.indexOf(o.id) >= 0 ? '●' : '<span style="color:var(--line-strong)">·</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
   }
 
   function renderPregled() { renderUloge(); renderOdluke(); renderAktivnost(); }
