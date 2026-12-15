@@ -8,6 +8,7 @@
  * obavijest ide u razgovor, a odluka se zatvara. */
 import { AGENTI, LANCI } from '../../../packages/agenti/index.js';
 import { MAX_ZNAKOVA_ODGOVORA, pokreniAgenta, skrati } from './agent.js';
+import { dopuneZa } from '../../../packages/poslovanje/upute.js';
 import { primiIzvod } from './izvod.js';
 import { preuzmiDospjele, oznaciGresku } from '../../../packages/poslovanje/zakazano.js';
 import { upitiZaNacrt } from '../../../packages/poslovanje/poruke.js';
@@ -236,7 +237,8 @@ async function obradi(env, { pokretanje_id: id, tenant_id: tenant }) {
       zadatak = `Radi ${p.vrsta === 'pregled_mjesecni' ? 'mjesečni' : 'tjedni'} pregled prema svojim uputama. (${p.opis})`;
     }
     if (zadatak) zadatak = `${zadatak}\n\n(Datum: ${danas}.)`;
-    const r = await pokreniAgenta({ env, definicija: def, token, zadatak, poruke, preostaloUsd: preostalo, danas, nazivZakupca: post.naziv });
+    const dopune = await dopuneZa(env, tenant, p.agent).catch(() => '');
+    const r = await pokreniAgenta({ env, definicija: def, token, zadatak, poruke, preostaloUsd: preostalo, danas, nazivZakupca: post.naziv, dopune });
     await kraj(r.status, r.rezultat, r.greska, r);
 
     // Lanac: sljedeći agent samo ako je ovaj uspio

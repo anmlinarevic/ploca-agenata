@@ -339,6 +339,15 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
 .svi-red td { vertical-align: top; }
 .svi-red.klik { cursor: pointer; }
 .svi-red.klik:hover td { background: var(--accent-soft); }
+.upute-kartica { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.upute-kartica h3 { margin: 0; font-size: 19px; }
+.upute-kartica textarea { width: 100%; min-height: 150px; resize: vertical; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--white); padding: 10px 12px; font-size: 14.5px; line-height: 1.55; font-family: inherit; }
+.upute-kartica textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.upute-kartica details { border-top: 1px solid var(--line); padding: 10px 0 2px; }
+.upute-kartica details:first-of-type { border-top: 0; }
+.upute-kartica summary { cursor: pointer; font-weight: 500; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.upute-kartica details > div { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.upute-kartica .upute-red { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
 .agenti-mreza { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
 .agent-k { padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .agent-k.planiran { border-style: dashed; background: var(--paper); }
@@ -440,10 +449,6 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
 
   <!-- ── Svi zadaci: jedan popis odluka, zadataka agentima i upozorenja ── -->
   <section data-pogled="svi" aria-label="Svi zadaci" hidden>
-    <div class="okvir-glava">
-      <p class="sitno" style="max-width:70ch;margin:0">Jedan popis za sve: odluke koje agenti predlažu, posao koji je koordinator dao agentima i upozorenja iz kalendara i skladišta. Stanje kaže tko je na potezu: ti, koordinator ili agent.</p>
-      <div class="kontrole"><a class="btn" href="#odluke">Odluke detaljno</a><button class="btn glavni" type="button" data-koordinator="">Napiši koordinatoru</button></div>
-    </div>
     <div class="filtri" id="svi-filtri"></div>
     <section class="kartica okvir"><span class="sitno" id="svi-broj"></span><div id="svi-lista"></div></section>
   </section>
@@ -604,7 +609,9 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
   <!-- ── Agenti ── -->
   <section data-pogled="agenti" aria-label="Agenti i izvještaji" hidden>
     <div class="dio">
-      <div class="blok-naslov"><div><h2>Svi agenti</h2><p class="sitno">Tko radi za koje odjele i koliko je potrošio ovaj mjesec. Upute agenata su u repozitoriju (packages/agenti); uređivanje na ploči dolazi s razgovorom s koordinatorom.</p></div></div>
+      <div class="blok-naslov"><div><h2>Upute agentima</h2><p class="sitno">Što agenti znaju o vašem poslovanju i što rade drukčije nego inače. Temeljne upute (pravila, granice, alati) zaključane su u repozitoriju; ovdje dodaješ samo svoj dio. Ispod je potrošnja po agentu ovaj mjesec.</p></div></div>
+      <div id="upute-opis"></div>
+      <div id="upute-agenti"></div>
       <div class="agenti-mreza" id="agenti-kartice"><p class="prazno">Učitavam…</p></div>
     </div>
     <div class="dio">
@@ -1442,19 +1449,55 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     if (!$('#svi-filtri').dataset.gotovo || zauzet() === false) {
       $('#svi-filtri').innerHTML = sel('stanje', 'Stanje', [['otvoreno', 'Otvoreno'], ['zatvoreno', 'Gotovo i odbijeno'], ['', 'Sve']]) +
         sel('vrsta', 'Vrsta', [['', 'Sve vrste'], ['odluka', 'Odluke'], ['agent', 'Zadaci agentima'], ['zaTebe', 'Za tebe'], ['pristup', 'Pristupi'], ['upozorenje', 'Upozorenja']]) +
-        sel('odjel', 'Odjel', [['', 'Svi odjeli'], ['uprava', 'Uprava']].concat((window.PL ? window.PL.ODJELI : []).map(function (o) { return [o.id, o.naziv]; }))) +
-        sel('agent', 'Agent', [['', 'Svi agenti']].concat(Object.keys(agenti).map(function (id) { var a = plAgent(id) || ag(id); return [id, a.naziv || a.ime]; })));
+        sel('odjel', 'Odjel', [['', 'Svi odjeli'], ['uprava', 'Uprava']].concat((window.PL ? window.PL.ODJELI : []).map(function (o) { return [o.id, o.naziv]; })));
     }
     var n = lista.length;
     $('#svi-broj').textContent = n + (n % 10 === 1 && n % 100 !== 11 ? ' stavka' : [2, 3, 4].indexOf(n % 10) >= 0 && [12, 13, 14].indexOf(n % 100) < 0 ? ' stavke' : ' stavki');
-    $('#svi-lista').innerHTML = n ? '<div class="tablica-omot"><table class="tablica" style="min-width:640px"><thead><tr><th>Vrsta</th><th>Zadatak</th><th>Odjel</th><th>Agent</th><th>Stanje</th><th>Kad</th></tr></thead><tbody>' + lista.map(function (x) {
+    $('#svi-lista').innerHTML = n ? '<div class="tablica-omot"><table class="tablica" style="min-width:640px"><thead><tr><th>Vrsta</th><th>Zadatak</th><th>Odjel</th><th>Stanje</th><th>Kad</th></tr></thead><tbody>' + lista.map(function (x) {
       var a = plAgent(x.agent) || ag(x.agent);
       return '<tr class="svi-red klik" data-href="' + esc(x.link || '') + '"><td><span class="chip v-' + x.vrsta + '">' + VRSTA_Z[x.vrsta] + '</span></td><td><b style="font-weight:600">' + esc(x.naslov) + '</b>' + (x.rezultat ? '<div class="sitno">' + esc(String(x.rezultat).slice(0, 220)) + '</div>' : '') + '</td>' +
-        '<td>' + esc(nazivOdjela(x.odjel)) + '</td><td style="white-space:nowrap">' + esc(a.naziv || a.ime || x.agent) + '</td><td><span class="chip ' + x.stanje[1] + '">' + esc(x.stanje[0]) + '</span></td><td class="sitno" style="white-space:nowrap">' + esc(x.kad ? datumKratko(x.kad) : '') + '</td></tr>';
+        '<td>' + esc(nazivOdjela(x.odjel)) + '</td><td><span class="chip ' + x.stanje[1] + '">' + esc(x.stanje[0]) + '</span></td><td class="sitno" style="white-space:nowrap">' + esc(x.kad ? datumKratko(x.kad) : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="prazno">Nema stavki za ovaj prikaz.</p>';
   }
 
   /* ── Agenti: kartice i odjeli ── */
+  /* ── Dopune uputa: zajednički opis poslovanja i dodatne upute po agentu (temelj ostaje u repozitoriju) ── */
+  function renderUpute() {
+    var U2 = S.upute; if (!U2 || !window.PL) return;
+    var gr = U2.granice, pisanje = mozePisati;
+    var kutija = function (id, tekst, maks, ph) {
+      return '<textarea data-up="' + esc(id) + '" maxlength="' + maks + '" placeholder="' + esc(ph) + '"' + (pisanje ? '' : ' disabled') + '>' + esc(tekst) + '</textarea>' +
+        '<div class="upute-red"><span class="sitno" data-up-brojac="' + esc(id) + '">' + tekst.length + ' / ' + maks + '</span><span style="display:flex;gap:8px;align-items:center"><span class="poruka" data-up-poruka="' + esc(id) + '" aria-live="polite"></span>' +
+        '<button type="button" class="btn glavni malo" data-up-spremi="' + esc(id) + '"' + (pisanje ? '' : ' disabled') + '>Spremi</button></span></div>';
+    };
+    var fokus = document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-up]');
+    if (fokus) return;
+    $('#upute-opis').innerHTML = '<section class="kartica upute-kartica"><h3>O poslovanju</h3>' +
+      '<p class="sitno" style="margin:0;max-width:75ch">Opiši što radite, kako radite, što vas muči i što je trenutno važno. Svaki agent ovo pročita prije posla. Piši običnim jezikom; pravila o odobravanju, trošenju i objavljivanju ostaju zaključana u temeljnim uputama i ovdje se ne mogu zaobići.</p>' +
+      kutija('*', U2.zajednicko.tekst, gr.zajednicko, 'Npr. Ovaj mjesec nam je najvažnije popuniti vikende u igraonici. Banneri se šiju do 20. 12., nakon toga primamo narudžbe tek za siječanj…') + '</section>';
+    var ai = window.PL.AGENTI.filter(function (a) { return a.vrsta === 'ai'; });
+    $('#upute-agenti').innerHTML = '<section class="kartica upute-kartica"><h3>Dodatne upute po agentu</h3>' +
+      '<p class="sitno" style="margin:0;max-width:75ch">Dodaje se na temeljne upute agenta (one su zaključane u repozitoriju i mijenjaju se samo kodom). Koristi kad agent treba raditi nešto drugačije nego inače.</p>' +
+      ai.map(function (a) {
+        var t = (U2.agenti[a.id] || {}).tekst || '';
+        return '<details' + (t ? '' : '') + '><summary>' + esc(a.naziv) + (t ? ' <span class="chip ok">ima dopune</span>' : '') + '</summary><div>' + kutija(a.id, t, gr.agent, 'Npr. Ne predlaži objave nedjeljom. Uvijek spomeni i dostavu BoxNowom.') + '</div></details>';
+      }).join('') + '</section>';
+  }
+  function ucitajUpute() { return api('GET', '/api/upute').then(function (d) { S.upute = d; renderUpute(); }).catch(function () {}); }
+  document.addEventListener('input', function (e) {
+    var t = e.target.closest && e.target.closest('[data-up]'); if (!t) return;
+    var b = document.querySelector('[data-up-brojac="' + t.getAttribute('data-up') + '"]'); if (b) b.textContent = t.value.length + ' / ' + t.maxLength;
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-up-spremi]'); if (!b) return;
+    var id = b.getAttribute('data-up-spremi'), ta = document.querySelector('[data-up="' + id + '"]'), por = document.querySelector('[data-up-poruka="' + id + '"]');
+    b.disabled = true; por.textContent = ''; por.className = 'poruka';
+    api('POST', '/api/upute', { agent: id, tekst: ta.value }).then(function () {
+      por.textContent = 'Spremljeno. Vrijedi od sljedećeg pokretanja.'; por.className = 'poruka ok';
+      return api('GET', '/api/upute').then(function (d) { S.upute = d; });
+    }).catch(function (er) { por.textContent = porukaGreske(er, 'Spremanje nije uspjelo.'); por.className = 'poruka greska'; }).then(function () { b.disabled = !mozePisati; });
+  });
+
   function renderAgentiKartice() {
     if (!window.PL || !S.potrosnja) return;
     var poA = S.potrosnja.poAgentu || {};
@@ -1493,6 +1536,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
   function porukaGreske(e, zadano) { return e && e.message && e.status ? e.message : zadano; }
   function zauzet() { var a = document.activeElement; return a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName); }
 
+  ucitajUpute();
   function ucitaj(tiho) {
     var posl = api('GET', '/api/poslovanje').then(function (d) { S.posl = d; S.poslGreska = false; }).catch(function () { S.poslGreska = true; });
     var mre = api('GET', '/api/mreze').then(function (d) { S.mreze = d; }).catch(function () { S.mreze = null; });

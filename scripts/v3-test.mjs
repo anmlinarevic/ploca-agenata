@@ -7,6 +7,7 @@ import mcp from '../apps/mcp/src/index.js';
 import dashboard from '../apps/dashboard/src/index.js';
 import { V3 } from '../apps/mcp/src/alati-v3.js';
 import { PISANJE } from '../apps/mcp/src/alati-pisanje.js';
+import { dopuneZa } from '../packages/poslovanje/upute.js';
 import { napraviLead, uskladiLeadove, pregledLeadova, detaljLeada, urediLead, rucniLead, atribucijaIzTeksta, izvorIz } from '../packages/poslovanje/leadovi.js';
 import { razredZa, doprinosiZa } from '../packages/poslovanje/pausal.js';
 import { zakazi, preuzmiDospjele, sljedeciRok, pregledObveza, pregledZakazanog } from '../packages/poslovanje/zakazano.js';
@@ -243,6 +244,23 @@ ok((await ploca('/api/konkurencija/obrt-d', { stanje: 'prijedlog' })).status ===
 ok((await ploca('/api/konkurencija', { naziv: 'Studio E', web: 'javascript:alert(1)' })).status === 400, 'adresa mora biti http(s)');
 ok((await ploca('/api/konkurencija', { naziv: 'Studio E', web: 'primjer.org/e', sto: 'Dekoracije' })).status === 200 && (await ploca('/api/konkurencija')).d.prate.some((x) => x.naziv === 'Studio E' && x.web === 'https://primjer.org/e'), 'vlasnik dodaje konkurenta');
 ok((await ploca('/api/konkurencija/obrt-d', { stanje: 'ne' }, { tko: 'drugi@primjer.hr' })).status === 400, 'drugi zakupac ne mijenja tuđeg konkurenta');
+
+
+/* ---------------- Dopune uputa agentima ---------------- */
+ok((await dopuneZa(E, 't1', 'seo')) === '', 'bez upisanih dopuna agent dobiva samo temelj');
+ok((await ploca('/api/upute', { agent: '*', tekst: '  Šijemo banner do 20. 12.  ' })).status === 200 && (await ploca('/api/upute', { agent: 'seo', tekst: 'Ne piši o Sloveniji.' })).status === 200, 'vlasnik sprema opis poslovanja i dopunu agentu');
+const du = await dopuneZa(E, 't1', 'seo');
+ok(du.includes('Dopune vlasnika') && du.includes('Šijemo banner do 20. 12.') && du.includes('Ne piši o Sloveniji.') && /ne može ukinuti pravila/.test(du), 'dopune sadrže opis, dopunu agenta i klauzulu o zaključanom temelju');
+const dw = await dopuneZa(E, 't1', 'web');
+ok(dw.includes('Šijemo banner') && !dw.includes('Slovenij'), 'drugi agent dobiva samo zajednički dio, ne tuđu dopunu');
+ok(!(await dopuneZa(E, 't2', 'seo')), 'drugi zakupac ne dobiva tuđe dopune');
+ok((await ploca('/api/upute', { agent: 'seo', tekst: 'x'.repeat(3001) })).status === 400 && (await ploca('/api/upute', { agent: '*', tekst: 'x'.repeat(6001) })).status === 400, 'dopune imaju granicu duljine');
+ok((await ploca('/api/upute', { agent: '../x', tekst: 'a' })).status === 400, 'agent u dopuni mora biti ispravan id');
+const gu = (await ploca('/api/upute')).d;
+ok(gu.zajednicko.tekst === 'Šijemo banner do 20. 12.' && gu.agenti.seo.tekst === 'Ne piši o Sloveniji.', 'dopune se čitaju s ploče');
+ok(db.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE tenant_id = 't1' AND akcija = 'upute_spremljene'`).get().n >= 2, 'spremanje dopuna ostavlja trag u dnevniku');
+await ploca('/api/upute', { agent: 'seo', tekst: '' });
+ok(!(await ploca('/api/upute')).d.agenti.seo && !(await dopuneZa(E, 't1', 'seo')).includes('Slovenij'), 'prazan tekst briše dopunu');
 
 /* ---------------- Ploča: ostale rute ---------------- */
 globalThis.fetch = async (u) => { throw new Error(`neočekivan poziv van: ${u}`); };

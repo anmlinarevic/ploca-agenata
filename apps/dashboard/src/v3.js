@@ -6,6 +6,7 @@ import { spojiPr, vratiPr, sinkronizirajPr, githubPodesen } from '../../../packa
 import { pregledCjenika, spremiStavku, uvezi, zadatakObjave, parraCsv } from '../../../packages/poslovanje/cjenik.js';
 import { pregledKampanja, predloziKampanju, odluciKampanju, pokreniKampanju, pauzirajKampanju, osvjeziKampanje, javiKonverzije, googleCsv, oglasiPodeseni } from '../../../packages/poslovanje/kampanje.js';
 import { zadnjiPregledi, pregledKonkurencije, postaviStanje, dodajKonkurenta, VRSTE as VRSTE_PREGLEDA } from '../../../packages/poslovanje/pregledi.js';
+import { citajUpute, spremiUputu } from '../../../packages/poslovanje/upute.js';
 import { obrisiStare } from '../../../packages/poslovanje/upiti.js';
 import { konekcije } from '../../../packages/poslovanje/konekcije.js';
 import { datumZagreb } from '../../../packages/poslovanje/index.js';
@@ -167,6 +168,14 @@ export async function apiV3(request, env, u, tenant, putanja, body, h) {
     const x = await postaviStanje(env, tenant, r[1], body?.stanje);
     await zapis('konkurent_stanje', 'konkurenti', x.id, { prije: x.prije, stanje: x.stanje });
     return json(x);
+  }
+
+  // ---- Dopune uputa agentima (temelj ostaje u repozitoriju) ----
+  if (m === 'GET' && putanja === '/api/upute') return json(await citajUpute(env, tenant));
+  if (m === 'POST' && putanja === '/api/upute') {
+    const x = await spremiUputu(env, tenant, body?.agent, body?.tekst);
+    await env.DB.batch([audit(env, u, tenant, 'upute_spremljene', 'upute', String(body.agent), { tekst: x.prije.slice(0, 2000) }, { tekst: x.poslije.slice(0, 2000) })]);
+    return json({ ok: true });
   }
 
   // ---- Konekcije i prekidači ----
