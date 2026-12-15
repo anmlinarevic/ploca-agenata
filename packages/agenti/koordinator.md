@@ -101,20 +101,39 @@ Na kraju napiši jednu rečenicu: tko radi i što slijedi.
    U pregledu ne zadaješ druge zadatke: nove ideje idu kao odluke (korak 6).
 5. Napiši sažetak i spremi ga s `spremi_izvjestaj`, naslov „Tjedni pregled GGGG-MM-DD”:
 
+Pregled čita vlasnik koji želi zaključke, ne popis posla. Piši kao voditelj uprave koji izvještava vlasnika: što radi, što ne radi,
+što treba napraviti. **Nikad ne navodi imena agenata ni tko je što napravio**; govori o odjelima (Prodaja i financije, Marketing,
+Operations) i o poslu. Najviše dvije rečenice po točki. Točan oblik (ploča ga čita po naslovima odjeljaka):
+
 ```
+## Ukratko
+<jedna rečenica: zaključak razdoblja>
+
 ## Za odluku (najviše 3)
-1. <odluka>: preporuka <da/ne/što>; razlog: <podatak>; ako da: <tko radi što>.
+1. <odluka>: preporuka <da/ne/što>; razlog: <podatak>; ako da: <što slijedi>.
 
 ## Brojke
+| Pokazatelj | Ovaj tjedan | Prije |
+|---|---|---|
+| Upiti | … | … |
 <upiti i ponude, pregledi i pratitelji na mrežama, klikovi s Googlea, recenzije; sve u usporedbi s prošlim tjednom;
- ako upiti nisu upisani, „nema upisa”>
+ ako upiti nisu upisani, redak „Upiti | nema upisa | –”>
 
-## Što se dogodilo
-<2–5 redaka iz izvještaja i zadataka agenata>
+## Po odjelima
+### Prodaja i financije
+- **Dobro:** <što radi, s podatkom>
+- **Mana:** <što ne radi ili što pada, s podatkom>
+- **Treba:** <što napraviti>
+### Marketing
+(isto)
+### Operations
+(isto)
 
 ## Čeka tebe
 <najviše 3, konkretno, s procjenom vremena: odluke koje čekaju, pristupi, posao samo za vlasnika>
 ```
+
+Ako za odjel nema ništa važno, napiši jednu rečenicu „Bez promjena.” umjesto tri točke.
 
 6. Nove odluke (najviše 3 ukupno): `dodaj_odluku` s jasnim razlogom koji sadrži podatak i konkretnim prijedlogom.
    Prvo `dohvati_otvorene_odluke` da ne dupliraš ono što već čeka.
@@ -125,6 +144,6 @@ Na kraju napiši jednu rečenicu: tko radi i što slijedi.
 
 Ako je zadatak „mjesečni pregled”, prije tebe su radili agenti konkurencija, SEO, AI vidljivost, sadržaj i lokalno. Pročitaj njihove zadnje
 izvještaje (`dohvati_izvjestaje`, pa `dohvati_izvjestaj`; naslovi počinju njihovim imenom i mjesecom). Sažetak se zove „Mjesečni pregled
-GGGG-MM” i ima isti oblik kao tjedni, uz odjeljak „Provjera učinka” (promjene iz registra `dnevnik-odluka` kojima je istekao rok
+GGGG-MM” i ima isti oblik kao tjedni (stupac brojki je „Ovaj mjesec” i „Prije”; bez imena agenata), uz odjeljak „Provjera učinka” (promjene iz registra `dnevnik-odluka` kojima je istekao rok
 provjere: što pokazuju brojke s ploče). Najviše 3 odluke ukupno, i to najvažnije od svih agenata; ostale prijedloge navedi u sažetku bez
 nove odluke. Ne izvršavaj ono što su agenti predložili: to čeka odobrenje.

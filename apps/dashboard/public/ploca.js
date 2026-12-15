@@ -105,7 +105,7 @@
     var stara = document.getElementById('kartice-odjela'); if (stara) stara.remove();
     var staraOpis = document.getElementById('opis-odjela'); if (staraOpis) staraOpis.remove();
     var h1 = document.querySelector('.zaglavlje h1'), zag = document.querySelector('.zaglavlje'), traka = document.getElementById('u-tabovi');
-    var pregled = !od && a === 'pregled' && !!traka;
+    var pregled = !od && (a === 'pregled' || a === 'izvjestaji') && !!traka;
     if (traka) traka.hidden = !pregled;
     if (!h1 || !zag || (!od && !pregled)) { if (zag) { zag.classList.remove('s-tabovima'); zag.style.minHeight = ''; } return; }
     var nad = document.querySelector('.zaglavlje .nadnaslov');
@@ -116,7 +116,7 @@
     }
     var p = document.createElement('p'); p.id = 'opis-odjela'; p.className = 'opis-odjela';
     var mo = document.querySelector('meta[name="opis-stranice"]');
-    p.textContent = mo ? mo.content : od ? od.opis : 'Brojke, što čeka tebe i što su agenti napravili.'; h1.parentNode.appendChild(p);
+    p.textContent = mo ? mo.content : od ? od.opis : a === 'izvjestaji' ? 'Zaključci tjedna i mjeseca.' : 'Brojke, što čeka tebe i što su agenti napravili.'; h1.parentNode.appendChild(p);
     var omot = zag.querySelector('.omot');
     if (od) {
       var t = document.createElement('div'); t.id = 'kartice-odjela'; t.className = 'tabbar'; t.setAttribute('role', 'tablist');

@@ -26,6 +26,7 @@ const KONKURENT_POLJA = {
   naziv: 'text', trziste: 'text', razina: 'text', red: 'int', izvor: 'text', provjereno: 'text',
   proizvod: 'text', cijena_tekst: 'text', velicina: 'text', vrsta: 'text', mjesto: 'text', napomena: 'text',
   usporedba_json: 'json', prednosti_json: 'json',
+  stanje: 'text', novo: 'text', opis: 'text', ponovno: 'int', web: 'text', cjenik_url: 'text', profil_url: 'text', stavke_json: 'json',
 };
 
 const novi = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
@@ -298,10 +299,16 @@ export const PISANJE = [
     run: async (a, ctx, env) => {
       if (!/^[a-z0-9-]{2,40}$/.test(a.id || '')) throw new Error('id: mala slova, brojke i crtice');
       const polja = a.polja || {};
-      const kljucevi = Object.keys(polja);
+      let kljucevi = Object.keys(polja);
       if (!kljucevi.length) throw new Error('Nema polja za promjenu');
       for (const k of kljucevi) if (!(k in KONKURENT_POLJA)) throw new Error(`Polje nije dopušteno: ${k}`);
       const stari = await jedan(env, `SELECT * FROM konkurenti WHERE tenant_id = ? AND id = ?`, ctx.tenantId, a.id);
+      // Stanje određuje vlasnik: agent smije samo predložiti (novog) ili ponovno predložiti onoga koga je vlasnik odbio, jer je promijenio poslovanje.
+      if (!stari) polja.stanje = 'prijedlog';
+      else if (polja.stanje != null && !(polja.stanje === 'prijedlog' && stari.stanje === 'ne')) throw new Error('Stanje konkurenta mijenja vlasnik na ploči (agent smije samo ponovno predložiti odbijenog)');
+      if (polja.stanje === 'prijedlog' && stari) { if (!polja.opis) throw new Error('Ponovni prijedlog traži opis: što se promijenilo'); polja.ponovno = 1; }
+      if (!stari && !polja.opis) throw new Error('Novi prijedlog traži opis: zašto je konkurent');
+      kljucevi = Object.keys(polja);
       if (stari?.mi) {
         const od = a.odluka_id && await jedan(env,
           `SELECT status FROM odluke WHERE tenant_id = ? AND id = ?`, ctx.tenantId, a.odluka_id);

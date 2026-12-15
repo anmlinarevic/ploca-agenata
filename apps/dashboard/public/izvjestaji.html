@@ -4,40 +4,57 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
+<meta name="opis-stranice" content="Zaključci tjedna i mjeseca: što radi, što ne radi i što treba napraviti.">
 <title>Izvještaji</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="poslovanje.css">
 <style>
-  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
-  .okvir h2 { font-size: 21px; }
   #status:empty { display: none; }
-  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
-  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .izv { display: flex; flex-direction: column; gap: 18px; }
+  .izv .kartica { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .izv .kartica > header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; justify-content: space-between; }
+  .izv h2 { font-size: 21px; margin: 0; }
+  .izv h3 { font-size: 15px; margin: 0; }
+  .izv ul, .izv ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  .izv p { margin: 0; }
+  .glavno-rec { font-family: var(--font-display); font-size: 25px; line-height: 1.3; max-width: 52ch; }
+  .ukratko { border-left: 4px solid var(--accent); }
+  .odjeli { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .odjel-kutija { border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; border-top: 3px solid var(--ton, var(--line-strong)); }
+  .odjel-kutija ul { list-style: none; padding: 0; }
+  .odjel-kutija li { padding-left: 0; }
+  .lbl-dobro, .lbl-mana, .lbl-treba { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-right: 6px; }
+  .lbl-dobro { color: #2f6a4c; } .lbl-mana { color: #a33a3a; } .lbl-treba { color: #2f5f8f; }
   .skrol { overflow-x: auto; }
-  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
-  
+  .tablica .br { text-align: right; }
+  .red-kon { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-start; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .red-kon:last-child { border-bottom: 0; }
+  .red-kon > div:first-child { flex: 1 1 340px; display: flex; flex-direction: column; gap: 4px; }
+  .akcije { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+  .veze { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+  .obrazac { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  details.sitna > summary { cursor: pointer; font-size: 13.5px; color: var(--ink-mid); }
+  .razdoblje-red { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; }
 </style>
 <script src="ploca.js"></script>
 
 <header class="zaglavlje">
   <div class="omot">
-    <div class="red-zaglavlja" style="padding-bottom:18px">
+    <div class="red-zaglavlja">
       <div style="display:flex;flex-direction:column;gap:6px">
         <span class="nadnaslov">Uprava · <span id="zakupac"></span></span>
         <h1>Izvještaji</h1>
       </div>
-      <div class="kontrole"></div>
     </div>
+    <div class="tabbar" id="u-tabovi" role="tablist" aria-label="Izvještaji" hidden></div>
   </div>
 </header>
 
 <main class="omot">
   <p class="poruka" id="status" aria-live="polite"></p>
-  <div class="kontrole"><select id="f-agent" class="filtar"><option value="">Svi agenti</option></select></div>
-  <section class="kartica okvir"><div id="popis"><p class="prazno">Učitavam…</p></div></section>
-  <dialog id="d"><div class="dialog-glava"><h2 id="d-naslov"></h2><button class="btn malo" type="button" id="d-zatvori">Zatvori</button></div><div class="dialog-tijelo"><pre id="d-tijelo" style="white-space:pre-wrap;font:inherit;margin:0"></pre></div></dialog>
+  <div id="sadrzaj"><p class="prazno">Učitavam…</p></div>
 </main>
 
 <script src="zajednicko.js"></script>
@@ -45,28 +62,166 @@
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
-  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
-  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); };
   var greska = function (e) { javi(e.message, 'greska'); };
-  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
-  var tablica = function (glava, redovi, prazno) {
-    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
-  };
-  var nazivA = function (id) { return (window.PL && window.PL.AG[id] && window.PL.AG[id].naziv) || id; };
-  $('#f-agent').innerHTML += (window.PL ? window.PL.AGENTI : []).map(function (a) { return '<option value="' + a.id + '">' + esc(a.naziv) + '</option>'; }).join('');
-  function ucitaj() {
-    var a = $('#f-agent').value;
-    P.api('GET', '/api/izvjestaji' + (a ? '?agent=' + a : '')).then(function (d) {
-      $('#popis').innerHTML = tablica(['Naslov', 'Agent', 'Datum'], d.izvjestaji.map(function (x) { return ['<button class="btn malo" type="button" data-id="' + x.id + '">Otvori</button> ' + esc(x.naslov), esc(nazivA(x.agent)), dmg(x.kad)]; }), 'Još nema izvještaja.');
-    }).catch(greska);
+  var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
+  var MJ_UZ = ['Siječanj', 'Veljača', 'Ožujak', 'Travanj', 'Svibanj', 'Lipanj', 'Srpanj', 'Kolovoz', 'Rujan', 'Listopad', 'Studeni', 'Prosinac'];
+  var S = { vrsta: 'tjedni', i: 0, pregledi: { tjedni: null, mjesecni: null }, kon: null };
+  var iz = (location.hash || '').slice(1);
+  if (['tjedni', 'mjesecni', 'konkurencija'].indexOf(iz) >= 0) S.vrsta = iz;
+
+  /* ---- Mali, siguran prikaz Markdowna: odlomci, popisi, tablice, podnaslovi, podebljano ---- */
+  function red(t) {
+    return esc(t).replace(/\*\*(.+?)\*\*/g, function (m, x) {
+      if (/^(Dobro|Mana|Treba):?$/i.test(x.replace(/:$/, ''))) { var k = x.replace(/:$/, '').toLowerCase(); return '<span class="lbl-' + k + '">' + x.replace(/:$/, '') + '</span>'; }
+      return '<b>' + x + '</b>';
+    }).replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`(.+?)`/g, '$1');
   }
-  $('#popis').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-id]'); if (!b) return;
-    P.api('GET', '/api/izvjestaj/' + b.getAttribute('data-id')).then(function (x) { $('#d-naslov').textContent = x.naslov; $('#d-tijelo').textContent = x.tijelo; $('#d').showModal(); }).catch(greska);
+  function md(t) {
+    var l = String(t || '').replace(/\r/g, '').split('\n'), out = [], i = 0;
+    while (i < l.length) {
+      var x = l[i];
+      if (!x.trim()) { i++; continue; }
+      if (/^###\s+/.test(x)) { out.push('<h3>' + red(x.replace(/^###\s+/, '')) + '</h3>'); i++; continue; }
+      if (/^\s*\|/.test(x)) {
+        var tr = [];
+        while (i < l.length && /^\s*\|/.test(l[i])) { tr.push(l[i]); i++; }
+        var cel = function (r) { return r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); }); };
+        var glava = cel(tr[0]), tijelo = tr.slice(1).filter(function (r) { return !/^\s*\|?[\s:|-]+\|?\s*$/.test(r); }).map(cel);
+        out.push('<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g, n) { return '<th' + (n ? ' class="br"' : '') + '>' + red(g) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          tijelo.map(function (r) { return '<tr>' + r.map(function (c, n) { return '<td' + (n ? ' class="br"' : '') + '>' + red(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      if (/^\s*([-*•]|\d+[.)])\s+/.test(x)) {
+        var uredan = /^\s*\d/.test(x), st = [];
+        while (i < l.length && /^\s*([-*•]|\d+[.)])\s+/.test(l[i])) { st.push(l[i].replace(/^\s*([-*•]|\d+[.)])\s+/, '')); i++; }
+        out.push('<' + (uredan ? 'ol' : 'ul') + '>' + st.map(function (s) { return '<li>' + red(s) + '</li>'; }).join('') + '</' + (uredan ? 'ol' : 'ul') + '>');
+        continue;
+      }
+      var p = [];
+      while (i < l.length && l[i].trim() && !/^(###\s|\s*\||\s*([-*•]|\d+[.)])\s)/.test(l[i])) { p.push(l[i].trim()); i++; }
+      out.push('<p>' + red(p.join(' ')) + '</p>');
+    }
+    return out.join('');
+  }
+  function odjeljci(t) {
+    var r = [], tr = null;
+    String(t || '').replace(/\r/g, '').split('\n').forEach(function (x) {
+      var h = /^##\s+(.+)$/.exec(x);
+      if (h) { tr = { naslov: h[1].trim(), tekst: '' }; r.push(tr); }
+      else if (tr) tr.tekst += x + '\n';
+      else if (x.trim()) { tr = { naslov: 'Ukratko', tekst: x + '\n' }; r.push(tr); }
+    });
+    return r;
+  }
+  var TONOVI = { 'prodaja i financije': '#2f6a4c', marketing: '#a33a6b', operations: '#2f5f8f' };
+  function poOdjelima(tekst) {
+    var dijelovi = String(tekst || '').split(/^###\s+/m).slice(1);
+    if (!dijelovi.length) return md(tekst);
+    return '<div class="odjeli">' + dijelovi.map(function (d) {
+      var n = d.indexOf('\n'), naslov = (n < 0 ? d : d.slice(0, n)).trim(), ton = TONOVI[naslov.toLowerCase()] || '';
+      return '<div class="odjel-kutija"' + (ton ? ' style="--ton:' + ton + '"' : '') + '><h3>' + esc(naslov) + '</h3>' + md(n < 0 ? '' : d.slice(n + 1)) + '</div>';
+    }).join('') + '</div>';
+  }
+  function oznakaRazdoblja(vrsta, o) {
+    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(o || '');
+    if (!m) return o || '';
+    if (vrsta === 'mjesecni') return MJ_UZ[+m[2] - 1] + ' ' + m[1] + '.';
+    var pon = new Date(Date.UTC(+m[1], +m[2] - 1, +(m[3] || 1), 12)), ned = new Date(pon); ned.setUTCDate(ned.getUTCDate() + 6);
+    return pon.getUTCDate() + '.' + (pon.getUTCMonth() !== ned.getUTCMonth() ? ' ' + (pon.getUTCMonth() + 1) + '.' : '') + ' – ' + ned.getUTCDate() + '. ' + (ned.getUTCMonth() + 1) + '. ' + ned.getUTCFullYear() + '.';
+  }
+  function dmg(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; }
+
+  /* ---- Tjedni i mjesečni pregled ---- */
+  function crtajPregled() {
+    var l = S.pregledi[S.vrsta];
+    if (!l) { $('#sadrzaj').innerHTML = '<p class="prazno">Učitavam…</p>'; return; }
+    if (!l.length) {
+      $('#sadrzaj').innerHTML = '<section class="kartica" style="padding:18px 20px"><p class="prazno">Još nema ' + (S.vrsta === 'tjedni' ? 'tjednog' : 'mjesečnog') + ' pregleda. Nastaje kad se pokrene ' + (S.vrsta === 'tjedni' ? 'tjedni' : 'mjesečni') + ' pregled na <a href="/">Pregledu</a>, a ovdje ostaju zadnja dva.</p></section>';
+      return;
+    }
+    if (S.i >= l.length) S.i = 0;
+    var x = l[S.i], odj = odjeljci(x.tijelo), sekcije = [];
+    var izbor = BIRAC.html({ naslov: 'Razdoblje', opcije: l.map(function (y, n) { return { attr: 'data-ii="' + n + '"', tekst: oznakaRazdoblja(S.vrsta, y.oznaka) + (n === 0 ? ' · najnoviji' : ''), aktivno: n === S.i }; }) });
+    odj.forEach(function (o) {
+      var n = o.naslov.toLowerCase();
+      if (n === 'ukratko') sekcije.push('<section class="kartica ukratko"><p class="glavno-rec">' + red(o.tekst.trim().replace(/\n+/g, ' ')) + '</p></section>');
+      else if (n === 'po odjelima') sekcije.push('<section class="kartica"><header><h2>Po odjelima</h2></header>' + poOdjelima(o.tekst) + '</section>');
+      else sekcije.push('<section class="kartica"><header><h2>' + esc(o.naslov.replace(/\s*\(najviše \d+\)/i, '')) + '</h2>' + (/^za odluku/.test(n) ? '<a class="btn malo" href="/#svi">Odluke na ploči</a>' : '') + '</header>' + md(o.tekst) + '</section>');
+    });
+    $('#sadrzaj').innerHTML = '<div class="izv"><div class="razdoblje-red">' + izbor + '<span class="sitno">Napisano ' + esc(dmg(x.kad)) + '</span></div>' + (sekcije.join('') || '<section class="kartica"><p class="prazno">Pregled je prazan.</p></section>') + '</div>';
+  }
+  function ucitajPregled() {
+    P.api('GET', '/api/pregledi?vrsta=' + S.vrsta).then(function (d) { S.pregledi[S.vrsta] = d.pregledi; crtajPregled(); }).catch(greska);
+  }
+
+  /* ---- Konkurencija ---- */
+  var sigurno = function (u) { return /^https?:\/\//i.test(u || '') ? u : null; };
+  function veze(k) {
+    var l = [['web', 'Web'], ['cjenik', 'Cjenik'], ['profil', 'Profil']].filter(function (p) { return sigurno(k[p[0]]); }).map(function (p) { return '<a href="' + esc(k[p[0]]) + '" target="_blank" rel="noopener noreferrer">' + p[1] + ' ↗</a>'; });
+    return l.length ? '<span class="veze">' + l.join('') + '</span>' : '<span class="sitno">nema poveznice</span>';
+  }
+  function stavke(k) {
+    var s = (k.stavke || []).filter(function (x) { return Array.isArray(x) && x.length >= 2; });
+    return s.length ? '<details class="sitna"><summary>Cijene koje je ploča našla</summary>' + s.map(function (x) { return '<div class="sitno">' + esc(x[0]) + ': ' + esc(x[1]) + '</div>'; }).join('') + '</details>' : '';
+  }
+  var gumb = function (a, id, t, gl) { return '<button type="button" class="btn malo' + (gl ? ' glavni' : '') + '" data-a="' + a + '" data-id="' + esc(id) + '">' + t + '</button>'; };
+  function crtajKon() {
+    var d = S.kon;
+    if (!d) { $('#sadrzaj').innerHTML = '<p class="prazno">Učitavam…</p>'; return; }
+    var pr = d.prijedlozi, da = d.prate, ne = d.ne;
+    var h = '<div class="izv">';
+    h += '<section class="kartica"><header><h2>Predloženi konkurenti</h2><span class="sitno">' + pr.length + '</span></header>' + (pr.length ? pr.map(function (k) {
+      return '<div class="red-kon"><div><b>' + esc(k.naziv) + '</b>' + (k.ponovno ? ' <span class="sitno">· ponovni prijedlog</span>' : '') + (k.opis ? '<p>' + esc(k.opis) + '</p>' : '') +
+        '<p class="sitno">' + esc([k.sto, k.cijena].filter(Boolean).join(' · ')) + '</p><p>' + veze(k) + '</p>' + stavke(k) + '</div><div class="akcije">' + gumb('da', k.id, 'Jest konkurencija', true) + gumb('ne', k.id, 'Nije') + '</div></div>';
+    }).join('') : '<p class="prazno">Nema novih prijedloga.</p>') + '</section>';
+    h += '<section class="kartica"><header><h2>Konkurenti koje pratim</h2><span class="sitno">' + da.length + ' · provjera jednom tjedno</span></header>' + (da.length ?
+      '<div class="skrol"><table class="tablica"><thead><tr><th>Konkurent</th><th>Ponuda</th><th>Poveznice</th><th class="br">Cijena</th><th>Novo</th><th></th></tr></thead><tbody>' +
+      da.map(function (k) { return '<tr><td><b>' + esc(k.naziv) + '</b>' + stavke(k) + '</td><td>' + esc(k.sto || '–') + '</td><td>' + veze(k) + '</td><td class="br">' + esc(k.cijena || '–') + '</td><td>' + esc(k.novo || '–') + '</td><td>' + gumb('ne', k.id, 'Nije konkurencija') + '</td></tr>'; }).join('') + '</tbody></table></div>' :
+      '<p class="prazno">Još nitko. Dodaj konkurenta ispod ili potvrdi prijedlog.</p>') + '</section>';
+    h += '<section class="kartica"><header><h2>Dodaj konkurenta</h2></header><div class="obrazac">' +
+      '<div class="polje"><label for="kk-naziv">Naziv</label><input type="text" id="kk-naziv" maxlength="120" autocomplete="off"></div>' +
+      '<div class="polje"><label for="kk-url">Web ili profil</label><input type="text" id="kk-url" placeholder="https://" autocomplete="off"></div>' +
+      '<div class="polje"><label for="kk-cj">Poveznica na cjenik (nije obavezno)</label><input type="text" id="kk-cj" placeholder="https://" autocomplete="off"></div>' +
+      '<div class="polje"><label for="kk-sto">Što nudi (nije obavezno)</label><input type="text" id="kk-sto" maxlength="200" autocomplete="off"></div></div>' +
+      '<div><button type="button" class="btn glavni" data-a="dodaj">Dodaj konkurenta</button></div></section>';
+    h += '<section class="kartica"><details><summary>Nisu konkurencija (' + ne.length + ')</summary>' + (ne.length ? ne.map(function (k) {
+      return '<div class="red-kon"><div><b>' + esc(k.naziv) + '</b><p class="sitno">' + esc(k.sto || '') + '</p></div><div class="akcije">' + gumb('da', k.id, 'Ipak jest') + '</div></div>';
+    }).join('') : '<p class="prazno">Popis je prazan.</p>') + '<p class="sitno">Ne predlažu se ponovno, osim ako promijene poslovanje. Tada uz prijedlog piše što se promijenilo.</p></details></section></div>';
+    $('#sadrzaj').innerHTML = h;
+  }
+  function ucitajKon() { P.api('GET', '/api/konkurencija').then(function (d) { S.kon = d; crtaj(); }).catch(greska); }
+
+  /* ---- Traka kartica i događaji ---- */
+  function traka() {
+    var ceka = S.kon ? S.kon.prijedlozi.length : 0;
+    $('#u-tabovi').innerHTML = [['tjedni', 'Tjedni'], ['mjesecni', 'Mjesečni'], ['konkurencija', 'Konkurencija' + (ceka ? ' (' + ceka + ')' : '')]].map(function (t) {
+      return '<button type="button" class="tabb" role="tab" data-iv="' + t[0] + '" aria-selected="' + (S.vrsta === t[0]) + '">' + t[1] + '</button>';
+    }).join('');
+  }
+  function crtaj() { traka(); if (S.vrsta === 'konkurencija') crtajKon(); else crtajPregled(); }
+  function otvori(v) {
+    S.vrsta = v; S.i = 0; history.replaceState(null, '', '#' + v); javi('');
+    crtaj();
+    if (v === 'konkurencija') ucitajKon(); else if (!S.pregledi[v]) ucitajPregled();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-iv]');
+    if (t) { otvori(t.getAttribute('data-iv')); return; }
+    t = e.target.closest('[data-ii]');
+    if (t) { S.i = +t.getAttribute('data-ii'); crtajPregled(); return; }
+    t = e.target.closest('[data-a]'); if (!t) return;
+    var a = t.getAttribute('data-a'), id = t.getAttribute('data-id');
+    if (a === 'da' || a === 'ne') {
+      P.api('POST', '/api/konkurencija/' + encodeURIComponent(id), { stanje: a === 'da' ? 'prati' : 'ne' }).then(function () { javi(a === 'da' ? 'Dodano u konkurente koje pratim.' : 'Označeno da nije konkurencija.', 'ok'); ucitajKon(); }).catch(greska);
+    } else if (a === 'dodaj') {
+      var tijelo = { naziv: $('#kk-naziv').value, web: $('#kk-url').value, cjenik: $('#kk-cj').value, sto: $('#kk-sto').value };
+      P.api('POST', '/api/konkurencija', tijelo).then(function () { javi('Konkurent je dodan.', 'ok'); ucitajKon(); }).catch(greska);
+    }
   });
-  $('#d-zatvori').addEventListener('click', function () { $('#d').close(); });
-  $('#f-agent').addEventListener('change', ucitaj);
-  ucitaj();
+  window.addEventListener('hashchange', function () { var v = location.hash.slice(1); if (['tjedni', 'mjesecni', 'konkurencija'].indexOf(v) >= 0 && v !== S.vrsta) otvori(v); });
+  traka();
+  ucitajKon();
+  if (S.vrsta !== 'konkurencija') ucitajPregled(); else crtaj();
 })();
 </script>

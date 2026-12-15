@@ -6,6 +6,7 @@ import { d1, nova } from './d1-sqlite.mjs';
 import mcp from '../apps/mcp/src/index.js';
 import dashboard from '../apps/dashboard/src/index.js';
 import { V3 } from '../apps/mcp/src/alati-v3.js';
+import { PISANJE } from '../apps/mcp/src/alati-pisanje.js';
 import { napraviLead, uskladiLeadove, pregledLeadova, detaljLeada, urediLead, rucniLead, atribucijaIzTeksta, izvorIz } from '../packages/poslovanje/leadovi.js';
 import { razredZa, doprinosiZa } from '../packages/poslovanje/pausal.js';
 import { zakazi, preuzmiDospjele, sljedeciRok, pregledObveza, pregledZakazanog } from '../packages/poslovanje/zakazano.js';
@@ -207,6 +208,41 @@ ok((await javiKonverzije(M, 't1')) === 1 && JSON.stringify(meta).includes('KLIK1
 ok((await javiKonverzije(M, 't1')) === 0, 'konverzija se javlja jednom');
 db.exec(`UPDATE leadovi SET atribucija_json = '{"gclid":"=1+1,x"}' WHERE upit_id = 'n1'`);
 ok(!(await googleCsv(E, 't1')).split('\n').some((r) => r.startsWith('=')), 'CSV bez formula');
+
+
+/* ---------------- Izvještaji vođeni zaključcima i konkurencija ---------------- */
+const ins = db.prepare(`INSERT INTO izvjestaji (id, tenant_id, agent, kad, naslov, tijelo) VALUES (?, 't1', ?, ?, ?, ?)`);
+ins.run('p1', 'koordinator', prije(21), 'Tjedni pregled 2026-11-23', '## Ukratko\nStaro.');
+ins.run('p2', 'koordinator', prije(14), 'Tjedni pregled 2026-11-30', '## Ukratko\nPredzadnji.');
+ins.run('p3', 'koordinator', prije(7), 'Tjedni pregled 2026-12-07', '## Ukratko\nZadnji.');
+ins.run('p4', 'koordinator', prije(8), 'Mjesečni pregled 2026-11', '## Ukratko\nStudeni.');
+ins.run('p5', 'seo', prije(1), 'SEO 2026-12', 'Izvještaj agenta ne ide u pregled.');
+const tj = (await ploca('/api/pregledi?vrsta=tjedni')).d;
+ok(tj.pregledi.length === 2 && tj.pregledi[0].oznaka === '2026-12-07' && tj.pregledi[1].oznaka === '2026-11-30' && !tj.pregledi.some((x) => /agenta/.test(x.tijelo)), 'pregled: samo zadnja dva tjedna koordinatora');
+const mj = (await ploca('/api/pregledi?vrsta=mjesecni')).d;
+ok(mj.pregledi.length === 1 && mj.pregledi[0].oznaka === '2026-11', 'pregled: mjesečni posebno');
+ok((await ploca('/api/pregledi?vrsta=x')).status === 400, 'pregled: nepoznata vrsta se odbija');
+ok(!(await ploca('/api/pregledi?vrsta=tjedni', null, { tko: 'drugi@primjer.hr' })).d.pregledi.length, 'pregled: drugi zakupac ne vidi tuđe');
+
+const kon = alat2('azuriraj_konkurenta');
+function alat2(ime) { return PISANJE.find((t) => t.name === ime); }
+const CTX = { tenantId: 't1', agent: 'konkurencija' };
+await baca(() => kon.run({ id: 'obrt-d', polja: { naziv: 'Obrt D', web: 'https://primjer.hr/d' } }, CTX, E), /opis/, 'novi prijedlog traži opis');
+await kon.run({ id: 'obrt-d', polja: { naziv: 'Obrt D', opis: 'Nudi najam opreme.', web: 'https://primjer.hr/d', stanje: 'prati', stavke_json: [['Najam, dan', '150 €']] } }, CTX, E);
+let kk = (await ploca('/api/konkurencija')).d;
+ok(kk.prijedlozi.length === 1 && kk.prijedlozi[0].id === 'obrt-d' && kk.prate.every((x) => x.id !== 'obrt-d') && kk.prijedlozi[0].stavke.length === 1, 'novi konkurent je prijedlog, agent ne može sam postaviti „prati”');
+await baca(() => kon.run({ id: 'obrt-d', polja: { stanje: 'prati' } }, CTX, E), /vlasnik/, 'agent ne potvrđuje konkurenta');
+ok((await ploca('/api/konkurencija/obrt-d', { stanje: 'ne' })).status === 200 && (await ploca('/api/konkurencija')).d.ne.length === 1, 'vlasnik odbija konkurenta');
+await baca(() => kon.run({ id: 'obrt-d', polja: { stanje: 'prijedlog' } }, CTX, E), /opis/, 'ponovni prijedlog traži što se promijenilo');
+await kon.run({ id: 'obrt-d', polja: { stanje: 'prijedlog', opis: 'Uveo najam igraonice.' } }, CTX, E);
+kk = (await ploca('/api/konkurencija')).d;
+ok(kk.prijedlozi.length === 1 && kk.prijedlozi[0].ponovno === true, 'odbijeni se vraća kao ponovni prijedlog');
+await ploca('/api/konkurencija/obrt-d', { stanje: 'prati' });
+ok((await ploca('/api/konkurencija')).d.prate.some((x) => x.id === 'obrt-d' && !x.ponovno), 'vlasnik potvrđuje konkurenta');
+ok((await ploca('/api/konkurencija/obrt-d', { stanje: 'prijedlog' })).status === 400, 'ploča ne postavlja „prijedlog”');
+ok((await ploca('/api/konkurencija', { naziv: 'Studio E', web: 'javascript:alert(1)' })).status === 400, 'adresa mora biti http(s)');
+ok((await ploca('/api/konkurencija', { naziv: 'Studio E', web: 'primjer.org/e', sto: 'Dekoracije' })).status === 200 && (await ploca('/api/konkurencija')).d.prate.some((x) => x.naziv === 'Studio E' && x.web === 'https://primjer.org/e'), 'vlasnik dodaje konkurenta');
+ok((await ploca('/api/konkurencija/obrt-d', { stanje: 'ne' }, { tko: 'drugi@primjer.hr' })).status === 400, 'drugi zakupac ne mijenja tuđeg konkurenta');
 
 /* ---------------- Ploča: ostale rute ---------------- */
 globalThis.fetch = async (u) => { throw new Error(`neočekivan poziv van: ${u}`); };

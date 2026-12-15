@@ -5,6 +5,7 @@ import { pregledWebova, spremiWeb, osvjeziWebove } from '../../../packages/poslo
 import { spojiPr, vratiPr, sinkronizirajPr, githubPodesen } from '../../../packages/poslovanje/github.js';
 import { pregledCjenika, spremiStavku, uvezi, zadatakObjave, parraCsv } from '../../../packages/poslovanje/cjenik.js';
 import { pregledKampanja, predloziKampanju, odluciKampanju, pokreniKampanju, pauzirajKampanju, osvjeziKampanje, javiKonverzije, googleCsv, oglasiPodeseni } from '../../../packages/poslovanje/kampanje.js';
+import { zadnjiPregledi, pregledKonkurencije, postaviStanje, dodajKonkurenta, VRSTE as VRSTE_PREGLEDA } from '../../../packages/poslovanje/pregledi.js';
 import { obrisiStare } from '../../../packages/poslovanje/upiti.js';
 import { konekcije } from '../../../packages/poslovanje/konekcije.js';
 import { datumZagreb } from '../../../packages/poslovanje/index.js';
@@ -148,6 +149,24 @@ export async function apiV3(request, env, u, tenant, putanja, body, h) {
     const sql = `SELECT id, agent, kad, naslov FROM izvjestaji WHERE tenant_id = ?${agent ? ' AND agent = ?' : ''} ORDER BY kad DESC LIMIT 100`;
     const { results } = await env.DB.prepare(sql).bind(...(agent ? [tenant, agent] : [tenant])).all();
     return json({ izvjestaji: results });
+  }
+
+  // ---- Pregledi vođeni zaključcima i konkurencija ----
+  if (m === 'GET' && putanja === '/api/pregledi') {
+    const vrsta = q.get('vrsta') || 'tjedni';
+    if (!VRSTE_PREGLEDA.includes(vrsta)) return greska('Nepoznata vrsta pregleda', 400);
+    return json({ vrsta, pregledi: await zadnjiPregledi(env, tenant, vrsta, 2) });
+  }
+  if (m === 'GET' && putanja === '/api/konkurencija') return json(await pregledKonkurencije(env, tenant));
+  if (m === 'POST' && putanja === '/api/konkurencija') {
+    const x = await dodajKonkurenta(env, tenant, body);
+    await zapis('konkurent_dodan', 'konkurenti', x.id, { naziv: String(body.naziv).slice(0, 120) });
+    return json(x);
+  }
+  if (m === 'POST' && (r = /^\/api\/konkurencija\/([\w-]+)$/.exec(putanja))) {
+    const x = await postaviStanje(env, tenant, r[1], body?.stanje);
+    await zapis('konkurent_stanje', 'konkurenti', x.id, { prije: x.prije, stanje: x.stanje });
+    return json(x);
   }
 
   // ---- Konekcije i prekidači ----
