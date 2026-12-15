@@ -7,6 +7,7 @@ import mcp from '../apps/mcp/src/index.js';
 import dashboard from '../apps/dashboard/src/index.js';
 import { V3 } from '../apps/mcp/src/alati-v3.js';
 import { napraviLead, uskladiLeadove, pregledLeadova, detaljLeada, urediLead, rucniLead, atribucijaIzTeksta, izvorIz } from '../packages/poslovanje/leadovi.js';
+import { razredZa, doprinosiZa } from '../packages/poslovanje/pausal.js';
 import { zakazi, preuzmiDospjele, sljedeciRok, pregledObveza, pregledZakazanog } from '../packages/poslovanje/zakazano.js';
 import { dogadajiWebhooka, primiDogadaje, posaljiPoruku, upitiZaNacrt, spremiNacrt } from '../packages/poslovanje/poruke.js';
 import { provjeriSadrzaj, predloziStranicu, spojiPr, vratiPr, dopustenaPutanja } from '../packages/poslovanje/github.js';
@@ -77,7 +78,17 @@ ok(sljedeciRok({ ponavljanje: 'mjesecno', dan: 15 }, '2026-12-16') === '2027-01-
 ok(sljedeciRok({ ponavljanje: 'mjesecno', dan: 31 }, '2027-02-01') === '2027-02-28', 'kraj mjeseca');
 ok(sljedeciRok({ ponavljanje: 'kvartalno', mjesec: 3, dan: 31 }, '2027-01-01') === '2027-03-31', 'kvartalni rok');
 const ob = await pregledObveza(E, 't1', danas);
-ok(ob.obveze.length === 4 && ob.prag.iznos === 60000, 'zadane obveze i prag');
+ok(ob.obveze.length === 5 && ob.prag.iznos === 60000, 'zadane obveze i prag');
+ok(ob.obveze.find((o) => o.id === 'po-sd').dan === 31, 'PO-SD: rok je kraj siječnja (NN 142/26)');
+for (const [mj, up] of [['2026-03', 3200], ['2026-04', 4100], ['2026-05', 5200], ['2026-06', 5000], ['2026-07', 4800]]) {
+  db.prepare(`INSERT INTO izvodi_mjesecno (tenant_id, mjesec, stanje_pocetak, uplate, troskovi, stednja, privatno, stanje_kraj, azurirano) VALUES ('t1', ?, 0, ?, 0, 0, 0, ?, '2026-12-01T00:00:00Z')`).run(mj, up, up);
+}
+const ps = (await pregledObveza(E, 't1', danas)).pausal;
+ok(ps.primici === 22300 && ps.razred.broj === 4 && ps.razred.porez === 550.8 && ps.razred.predujam === 137.7 && ps.razred.doGranice === 8300, 'razred prema stvarnim primicima s izvoda');
+ok(ps.projekcija.iznos === 44600 && ps.projekcija.razred.broj === 6, 'procjena za cijelu godinu iz mjeseci s izvodom');
+ok(razredZa(2026, 40000).broj === 5 && razredZa(2026, 40000.01).broj === 6 && razredZa(2026, 60000.01).iznadPraga === true, 'granice razreda i prag od 60.000 €');
+ok(razredZa(2026, 60000).porez === 1080 && razredZa(2027, 45000).porez === 1800 && razredZa(2027, 55000).porez === 3240 && razredZa(2027, 30000).porez === 550.8, 'porez po razredima za 2026. i 2027. (85/70/55 % izdataka)');
+ok(doprinosiZa(2026).mjesecno === 290.98 && doprinosiZa(2027, 39000).koeficijent === 0.4 && doprinosiZa(2027, 45000).koeficijent === 0.45 && doprinosiZa(2027, 55000).koeficijent === 0.5, 'doprinosi: 2026. fiksno, od 2027. koeficijent prema primicima');
 ok((await ploca('/api/obveze/doprinosi', { obavljeno: true })).status === 200, 'obveza označena obavljenom');
 const zk = await pregledZakazanog(E, 't1', danas);
 ok(zk.povijest.some((x) => x.id === z.id) && zk.zakazano.some((x) => x.vrsta === 'rok'), 'zakazano pokazuje rokove i povijest');

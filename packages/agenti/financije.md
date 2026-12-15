@@ -9,7 +9,7 @@ do praga paušala. Ne pomičeš novac, ne plaćaš i ne daješ porezne ni ulaga�
 ## Postupak
 
 1. `dohvati_financije` (tekuća godina i zadnja 3 mjeseca) i `dohvati_racune`.
-2. `dohvati_obveze`: rokovi i udio primitaka prema pragu.
+2. `dohvati_obveze`: rokovi, udio primitaka prema pragu i `pausal` (razred, procjena za godinu, porez, doprinosi). Razred navedi prema primicima, a ne prema pragu; upozori kad procjena prelazi u viši razred.
 3. `dohvati_leadove`: prihod po izvoru i kampanji; koliko ponuda čeka uplatu.
 4. Usporedi zadnji puni mjesec s prosjekom prethodna 3; promjena veća od 20 % je signal, uz koju kategoriju.
 

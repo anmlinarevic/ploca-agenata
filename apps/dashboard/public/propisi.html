@@ -35,7 +35,8 @@
 
 <main class="omot">
   <p class="poruka" id="status" aria-live="polite"></p>
-  <section class="kartica okvir"><h2>Prag paušala</h2><div id="prag"></div></section>
+  <section class="kartica okvir"><h2>Paušal: prag i razred</h2><div id="prag"></div></section>
+  <section class="kartica okvir"><h2>Razredi paušalnog poreza</h2><div id="razredi"></div></section>
   <section class="kartica okvir"><h2>Rokovi</h2><p class="sitno">Zadane rokove provjeri jednom s knjigovođom, pa klikni „Provjereno”.</p><div id="popis"><p class="prazno">Učitavam…</p></div></section>
 </main>
 
@@ -52,11 +53,37 @@
     return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
       redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
   };
+  var raspon = function (r) { return r.iznadPraga ? 'iznad 60.000 €' : (r.od ? eur(r.od) : '0 €') + ' – ' + eur(r.do); };
+  function red(n, v) { return '<div class="red"><span>' + n + '</span><b>' + v + '</b></div>'; }
+  function razred(z) {
+    var r = z.razred, h = '<div style="margin-top:14px">';
+    if (r.iznadPraga) h += '<p class="poruka greska">Primici su iznad 60.000 €: izlaz iz paušala i ulazak u PDV. Javi se knjigovođi.</p>';
+    else {
+      h += red('Razred za ' + z.godina + '. prema dosadašnjim primicima', r.broj + '. (' + raspon(r) + ')') + red('Godišnji paušalni porez', eur(r.porez)) + red('Predujam po tromjesečju', eur(r.predujam)) +
+        red('Do kraja razreda', eur(r.doGranice) + (r.sljedeci ? ' (zatim ' + r.sljedeci.broj + '. razred, ' + eur(r.sljedeci.porez) + ' godišnje)' : ' (zatim izlaz iz paušala)'));
+    }
+    if (z.projekcija && z.projekcija.razred) {
+      var pr = z.projekcija.razred;
+      h += red('Procjena primitaka za cijelu godinu', eur(z.projekcija.iznos) + (pr.iznadPraga ? ' (iznad praga)' : ', ' + pr.broj + '. razred, porez ' + eur(pr.porez)));
+    }
+    if (z.prosla) h += red('Prošla godina (' + z.prosla.godina + '.)', eur(z.prosla.primici) + (z.prosla.razred.iznadPraga ? ', iznad praga' : ', ' + z.prosla.razred.broj + '. razred, porez ' + eur(z.prosla.razred.porez)));
+    var dp = z.doprinosi;
+    h += red('Doprinosi mjesečno' + (dp.mjesecno == null ? '' : ' (' + z.godina + '.)'), dp.mjesecno == null ? 'osnovica se objavljuje krajem godine, koeficijent ' + (dp.koeficijent == null ? '–' : P.broj(dp.koeficijent, 2)) : eur(dp.mjesecno));
+    return h + '</div><ul class="sitno">' + z.napomene.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+  }
+  function crtajRazrede(z) {
+    $('#razredi').innerHTML = tablica(['Razred', 'Godišnji primici', 'Osnovica', 'Porez godišnje', 'Predujam'], z.tablica.razredi.map(function (r) {
+      var moj = !z.razred.iznadPraga && z.razred.broj === r.broj;
+      return [moj ? '<b>' + r.broj + '. ◀</b>' : r.broj + '.', raspon(r), eur(r.osnovica), eur(r.porez), eur(r.porez / 4)];
+    })) + '<p class="sitno">Tablica za ' + z.godina + '. (12 % na osnovicu). ' + (z.tablica.procjena ? 'Za ovu godinu službena tablica još nije upisana; vrijedi zadnja poznata. ' : '') +
+      'Izvori: <a href="' + esc(z.izvori.porezna) + '" target="_blank" rel="noopener">Porezna uprava</a>, <a href="' + esc(z.izvori.zakon) + '" target="_blank" rel="noopener">izmjene zakona (NN 142/26)</a>.</p>';
+  }
   function ucitaj() {
     P.api('GET', '/api/obveze').then(function (d) {
       var p = d.prag;
       $('#prag').innerHTML = '<div class="red"><span>Primici ove godine (s izvoda)</span><b>' + eur(p.primici) + ' od ' + eur(p.iznos) + '</b></div><div class="kap"><i style="width:' + Math.min(100, p.udio) + '%"></i></div>' +
-        '<p class="sitno">' + P.broj(p.udio) + ' % praga, ' + p.mjeseci + ' mjeseci s izvodom. Mjeseci bez izvoda nisu uključeni.</p>';
+        '<p class="sitno">' + P.broj(p.udio) + ' % praga, ' + p.mjeseci + ' mjeseci s izvodom. Mjeseci bez izvoda nisu uključeni.</p>' + razred(d.pausal);
+      crtajRazrede(d.pausal);
       $('#popis').innerHTML = tablica(['Obveza', 'Sljedeći rok', 'Provjereno', ''], d.obveze.map(function (o) {
         return ['<b>' + esc(o.naziv) + '</b><br><span class="sitno">' + esc(o.opis || '') + '</span>' + (o.izvor_url ? ' <a class="sitno" href="' + esc(o.izvor_url) + '" target="_blank" rel="noopener">izvor</a>' : ''),
           o.rok ? dmg(o.rok) + ' <span class="chip ' + (o.dana <= 7 ? 'kriticno' : o.dana <= 30 ? 'uskoro' : 'ok') + '">' + o.dana + ' d</span>' : '–',

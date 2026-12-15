@@ -1,7 +1,8 @@
 /* Zakazano (što će se dogoditi kasnije) i Propisi i obveze (rokovi obrta). Sve su pravila, bez AI-ja. */
 
 const VRSTE = ['zadatak', 'podsjetnik', 'kampanja_start', 'kampanja_kraj'];
-export const PRAG_PAUSALA_EUR = 60000;
+import { PRAG_PAUSALA_EUR, pregledPausala } from './pausal.js';
+export { PRAG_PAUSALA_EUR };
 const sada = () => new Date().toISOString();
 const novi = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const all = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
@@ -48,7 +49,8 @@ export const oznaciGresku = (env, tenant, id, greska) =>
 export const ZADANE_OBVEZE = [
   { id: 'doprinosi', naziv: 'Doprinosi za obrtnika', opis: 'Mjesečni doprinosi za prethodni mjesec.', ponavljanje: 'mjesecno', dan: 15, izvor_url: 'https://porezna-uprava.gov.hr' },
   { id: 'pausalni-porez', naziv: 'Predujam paušalnog poreza', opis: 'Tromjesečni predujam, do kraja tromjesečja.', ponavljanje: 'kvartalno', mjesec: 3, dan: 31, izvor_url: 'https://porezna-uprava.gov.hr' },
-  { id: 'po-sd', naziv: 'Obrazac PO-SD', opis: 'Izvješće o paušalnom dohotku za prošlu godinu (ePorezna).', ponavljanje: 'godisnje', mjesec: 1, dan: 15, izvor_url: 'https://porezna-uprava.gov.hr' },
+  { id: 'po-sd', naziv: 'Obrazac PO-SD', opis: 'Izvješće o paušalnom dohotku za prošlu godinu (ePorezna). Prema Nar. nov. 142/26 rok je kraj siječnja (za 2026. do 31. 1. 2027.); do tada je bio 15. siječnja.', ponavljanje: 'godisnje', mjesec: 1, dan: 31, izvor_url: 'https://porezna-uprava.gov.hr' },
+  { id: 'doprinosi-2027', naziv: 'Nova osnovica doprinosa za 2027.', opis: 'Porezna uprava je objavljuje krajem godine. Od 2027. ovisi o primicima iz 2026.: koeficijent 0,4 do 40.000 €, 0,45 do 50.000 €, 0,5 do 60.000 €.', ponavljanje: 'jednom', datum: '2026-12-31', izvor_url: 'https://porezna-uprava.gov.hr/hr/obrtnici-pausalisti/4564' },
   { id: 'prag', naziv: 'Provjera praga za paušal i PDV', opis: `Primici u godini prema pragu od ${PRAG_PAUSALA_EUR} €.`, ponavljanje: 'mjesecno', dan: 1, izvor_url: 'https://porezna-uprava.gov.hr' },
 ];
 
@@ -56,8 +58,8 @@ export async function osigurajObveze(env, tenant) {
   const { n } = await one(env, `SELECT COUNT(*) AS n FROM obveze WHERE tenant_id = ?`, tenant);
   if (n) return;
   await env.DB.batch(ZADANE_OBVEZE.map((o) => env.DB.prepare(
-    `INSERT OR IGNORE INTO obveze (tenant_id, id, naziv, opis, ponavljanje, dan, mjesec, izvor_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).bind(tenant, o.id, o.naziv, o.opis, o.ponavljanje, o.dan ?? null, o.mjesec ?? null, o.izvor_url ?? null)));
+    `INSERT OR IGNORE INTO obveze (tenant_id, id, naziv, opis, ponavljanje, dan, mjesec, datum, izvor_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(tenant, o.id, o.naziv, o.opis, o.ponavljanje, o.dan ?? null, o.mjesec ?? null, o.datum ?? null, o.izvor_url ?? null)));
 }
 
 const zadnjiDan = (g, m) => new Date(Date.UTC(g, m, 0)).getUTCDate();
@@ -88,6 +90,7 @@ export async function pregledObveza(env, tenant, danas) {
       .map((o) => ({ ...o, dana: o.rok ? Math.round((Date.parse(o.rok) - Date.parse(danas)) / 86400000) : null }))
       .sort((a, b) => (a.dana ?? 9999) - (b.dana ?? 9999)),
     prag: { iznos: PRAG_PAUSALA_EUR, primici: primici.s, mjeseci: primici.n, udio: Math.round((primici.s / PRAG_PAUSALA_EUR) * 1000) / 10 },
+    pausal: await pregledPausala(env, tenant, danas),
   };
 }
 

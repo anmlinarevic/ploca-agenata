@@ -9,8 +9,9 @@ promjene. Nisi porezni savjetnik: navodiš službeni izvor i vlasnik ili knjigov
 ## Postupak
 
 1. `dohvati_obveze`.
-2. Za svaki rok i prag provjeri na webu vrijedi li još (datum dospijeća, iznos praga za paušal i PDV, obveze fiskalizacije i e-računa, cjenik).
-3. Zabilježi što je potvrđeno, što promijenjeno i što nisi mogao potvrditi.
+2. `dohvati_obveze` vraća i `pausal`: razred prema stvarnim primicima, tablicu razreda i doprinose. Jednom godišnje (prosinac, siječanj) usporedi tablicu i koeficijente doprinosa sa službenim izvorima (poveznice su u odgovoru) i javi svaku razliku.
+3. Za svaki rok i prag provjeri na webu vrijedi li još (datum dospijeća, iznos praga za paušal i PDV, obveze fiskalizacije i e-računa, cjenik).
+4. Zabilježi što je potvrđeno, što promijenjeno i što nisi mogao potvrditi.
 
 ## Izlaz (samo kroz alate)
 

@@ -11,8 +11,12 @@ Ključeve i tokene upisuješ samo ti, u svom terminalu. Ne šalji ih u chat.
   s izmišljenim podacima na računalu i mobitelu.
 - **Nije provjereno sa stvarnim servisima**: GitHub, Meta (poruke, oglasi, konverzije), WhatsApp, GA4 i PageSpeed
   isprobani su samo s lažnim odgovorima. Prvo spajanje svakog od njih prati i provjeri rezultat u samom servisu.
-- Zadani rokovi obveza (doprinosi 15. u mjesecu, porez po tromjesečju, PO-SD 15. 1., prag 60.000 €) su moja
-  pretpostavka. Provjeri ih s knjigovođom.
+- Paušal: tablicu razreda, rokove (doprinosi do 15. u mjesecu za prethodni, predujam poreza do kraja tromjesečja,
+  prag 60.000 €) i doprinose za 2026. (290,98 € mjesečno) uzeo sam iz službenog vodiča Porezne uprave. PO-SD za 2026.
+  zbog izmjena zakona (Nar. nov. 142/26) treba predati do **31. 1. 2027.**, ne do 15. 1. Podaci za 2027. dolaze iz
+  sažetka tih izmjena, ne iz tablice Porezne uprave, pa ih potvrdi (dolje).
+- Razred ploča računa iz uplata na žiro računu s uvezenih izvoda, dakle iz stvarnih brojki, ali to je procjena:
+  gotovina i uplate koje nisu od obrta ne razlikuju se. Mjerodavna je Knjiga prometa i na kraju PO-SD.
 
 ---
 
@@ -125,7 +129,13 @@ Ako deploy javi da je previše Cron okidača: besplatni plan dopušta 5 po raču
 2. **Leadovi**: popune se sami iz postojećih upita (prvo otvaranje može potrajati koju sekundu). Provjeri nekoliko
    stadija i po potrebi ih ispravi.
 3. **Cjenik** → **Uvezi s weba**. Provjeri cijene.
-4. **Propisi i obveze**: za svaki rok koji potvrdiš s knjigovođom klikni **Provjereno**.
+4. **Propisi i obveze**: pogledaj karticu „Paušal: prag i razred”. Pokazuje razred prema tvojim primicima, godišnji
+   porez i predujam po tromjesečju, procjenu primitaka za cijelu godinu (djelatnost je počela u ožujku 2026., pa se
+   računa kao 10 mjeseci) i doprinose. Prođi je s knjigovođom i za svaki rok koji potvrdi klikni **Provjereno**.
+   Pitanja za knjigovođu: (a) odgovara li razred stvarnim primicima iz KPR-a, (b) je li obrt tvoja jedina djelatnost
+   (inače se doprinosi računaju drukčije), (c) uračunava li se prirez, (d) koja je mjesečna osnovica doprinosa za 2027.
+   i koji ti koeficijent pripada. Od 2027. doprinosi ovise o primicima prošle godine: 0,4 do 40.000 €, 0,45 do 50.000 €,
+   0,5 do 60.000 €, a porez za primitke iznad 40.000 € raste jer se paušalni izdaci smanjuju na 70 % odnosno 55 %.
 5. **Zadaci**: zadaj jedan mali zadatak bilo kojem agentu. Sad se pokreće odmah, sam.
 
 ### A9. Automatika (po želji, troši novac)
