@@ -116,7 +116,25 @@
     var t = document.createElement('div'); t.id = 'kartice-odjela'; t.className = 'tabbar'; t.setAttribute('role', 'tablist');
     t.innerHTML = od.s.map(function (x) { return '<a class="tabb" role="tab" href="' + x[2] + '" aria-selected="' + (x[0] === a) + '">' + x[1] + '</a>'; }).join('');
     omot.appendChild(t);
+    /* Sve što stranica ima uz naslov (gumbi, stanje veze, podnaslov) seli ispod zaglavlja, da traka kartica uvijek bude na istoj visini. */
+    var zag = document.querySelector('.zaglavlje'), glavni = document.querySelector('main'), red = zag.querySelector('.red-zaglavlja');
+    if (glavni && red) {
+      var kut = document.getElementById('akcije-stranice');
+      if (!kut) { kut = document.createElement('div'); kut.id = 'akcije-stranice'; kut.className = 'akcije-stranice'; glavni.insertBefore(kut, glavni.firstChild); }
+      var naslovni = red.firstElementChild;
+      Array.prototype.slice.call(naslovni.children).forEach(function (el) { if (el !== h1 && el.id !== 'opis-odjela' && !el.classList.contains('nadnaslov')) kut.appendChild(el); });
+      Array.prototype.slice.call(red.children).forEach(function (el) { if (el !== naslovni) kut.appendChild(el); });
+    }
+    zag.classList.add('s-tabovima');
+    uskladiVisinu();
   }
+  /* Traka kartica završava na istoj visini kao crta ispod „Pregled / Izvještaji” u izborniku lijevo. */
+  function uskladiVisinu() {
+    var zag = document.querySelector('.zaglavlje.s-tabovima'), v = document.querySelector('.bocna-nav .vrhnav');
+    if (!zag || !v) return;
+    zag.style.minHeight = window.innerWidth > 900 ? Math.round(v.getBoundingClientRect().bottom + (document.querySelector('.bocna') ? document.querySelector('.bocna').scrollTop : 0)) + 'px' : '';
+  }
+  window.addEventListener('resize', uskladiVisinu);
   function brojevi() {
     fetch('/api/upiti', { headers: { accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d || !d.upiti) return;
