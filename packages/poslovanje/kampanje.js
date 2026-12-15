@@ -247,6 +247,6 @@ export async function javiKonverzije(env, tenant) {
 /** CSV za ručni uvoz u Google Ads (Google click id). */
 export async function googleCsv(env, tenant) {
   const leadovi = await all(env, `SELECT id, atribucija_json, placeno, vrijednost, stadij_at FROM leadovi WHERE tenant_id = ? AND stadij = 'placeno' AND atribucija_json LIKE '%gclid%'`, tenant);
-  const redci = leadovi.map((l) => { const a = parse(l.atribucija_json) || {}; const g = a.gclid || a.prvi?.gclid; return g && `${g},Uplata,${l.stadij_at.slice(0, 19).replace('T', ' ')}+00:00,${l.placeno || l.vrijednost || 0},EUR`; }).filter(Boolean);
+  const redci = leadovi.map((l) => { const a = parse(l.atribucija_json) || {}; const g = a.gclid || a.prvi?.gclid; return /^[\w-]+$/.test(g || '') && `${g},Uplata,${l.stadij_at.slice(0, 19).replace('T', ' ')}+00:00,${l.placeno || l.vrijednost || 0},EUR`; }).filter(Boolean);
   return ['Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency', ...redci].join('\n') + '\n';
 }

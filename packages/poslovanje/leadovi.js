@@ -20,6 +20,8 @@ export function cistaAtribucija(a, dubina = 0) {
     let v = a[k];
     if (typeof v !== 'string' || !v) continue;
     v = v.trim().slice(0, 200);
+    // Identifikatori klika dolaze iz adrese koju posjetitelj može upisati sam: samo njihovi znakovi (idu i u CSV i Meti).
+    if (['gclid', 'fbclid', 'ttclid', 'ad_id'].includes(k) && !/^[\w-]+$/.test(v)) continue;
     if (k === 'referrer') { try { v = new URL(v).hostname; } catch { v = v.replace(/[^a-z0-9.-]/gi, '').slice(0, 100); } }
     if (k === 'landing') { try { v = new URL(v, 'https://x.invalid').pathname; } catch { v = '/'; } }
     if (/@|\+?\d[\d\s/-]{8,}\d/.test(v) && !['gclid', 'fbclid', 'ttclid', 'ad_id'].includes(k)) continue;

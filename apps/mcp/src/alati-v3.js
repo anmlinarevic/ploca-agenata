@@ -8,7 +8,7 @@ import { predloziKampanju, pregledKampanja, MAX_STROP } from '../../../packages/
 import { pregledCjenika } from '../../../packages/poslovanje/cjenik.js';
 import { upitiZaNacrt, spremiNacrt } from '../../../packages/poslovanje/poruke.js';
 import { datumZagreb } from '../../../packages/poslovanje/index.js';
-import { IZVRSNI } from './alati-pisanje.js';
+import { IZVRSNI, MARKETINSKI } from './alati-pisanje.js';
 
 const s = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const prazno = s({});
@@ -37,7 +37,10 @@ export const V3 = [
     description: `Zakaži zadatak agentu ili podsjetnik vlasniku za kasnije (vrijeme ISO u UTC). Koristi samo kad posao stvarno mora biti kasnije; inače ga napravi odmah. Agenti: ${IZVRSNI.join(', ')}.`,
     inputSchema: s({ vrsta: { type: 'string', enum: ['zadatak', 'podsjetnik'] }, agent: { type: 'string', enum: IZVRSNI }, kad: str, opis: str }, ['vrsta', 'kad', 'opis']),
     run: async (a, ctx, env) => {
-      if (a.vrsta === 'zadatak' && !['koordinator', 'marketing', a.agent].includes(ctx.agent)) throw new Error('Zadatke drugima zakazuju samo koordinator i voditelj marketinga.');
+      if (a.vrsta === 'zadatak' && a.agent !== ctx.agent && ctx.agent !== 'koordinator') {
+        if (ctx.agent !== 'marketing') throw new Error('Zadatke drugima zakazuju samo koordinator i voditelj marketinga.');
+        if (!MARKETINSKI.includes(a.agent)) throw new Error(`Voditelj marketinga zakazuje samo marketinškim agentima: ${MARKETINSKI.join(', ')}.`);
+      }
       const r = await zakazi(env, ctx.tenantId, a, `agent:${ctx.agent}`);
       await nadzor(env, ctx, 'zakazi', 'zakazano', r.id, a);
       return r;

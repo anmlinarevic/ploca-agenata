@@ -27,10 +27,9 @@ if (faza === 'faza1') {
   const pocetno = (await sviZahtjevi()).length;
   // 1. zadatak za agenta konkurencija
   const z = (await zovi('POST', '/api/zadaci', { agent: 'konkurencija', opis: 'Tjedni pregled konkurencije (test)' })).d;
-  const pk = await zovi('POST', `/api/zadaci/${z.id}/pokreni`, {});
-  ok(pk.status === 200 && pk.d.pokretanje_id, 'zadatak se stavlja u red');
+  ok(z.pokrenuto && z.pokretanje_id, 'novi zadatak se odmah stavlja u red');
   ok((await zovi('POST', `/api/zadaci/${z.id}/pokreni`, {})).status === 409, 'isti zadatak se ne može pokrenuti dvaput');
-  const p1 = await cekaj((s) => s.pokretanja.find((p) => p.id === pk.d.pokretanje_id && zavrseno(p)));
+  const p1 = await cekaj((s) => s.pokretanja.find((p) => p.id === z.pokretanje_id && zavrseno(p)));
   ok(p1?.status === 'uspjeh', `pokretanje završava uspjehom (${p1?.status}${p1?.greska ? ': ' + p1.greska : ''})`);
   ok(p1?.pretrage === 2 && p1?.trosak > 0, `trošak i pretrage zabilježeni (${p1?.trosak} USD, ${p1?.pretrage} pretraga)`);
   // procjena: ulaz 27000*2 + izlaz 1600*10 + cache 44000*0.1 = 0.054+0.016+0.0044 = 0.0744 + 2*0.01 = 0.0944
@@ -55,24 +54,24 @@ if (faza === 'faza1') {
   ok(povrat.role === 'user' && povrat.content.length === 3 && povrat.content.every((c) => c.type === 'tool_result'), 'svi rezultati alata vraćeni u jednoj poruci');
   ok(povrat.content[2].is_error === true, 'nepostojeći alat vraća is_error, ne ruši pokretanje');
 
-  // 3. tjedni pregled: lanac konkurencija -> analiticar -> koordinator
+  // 3. tjedni pregled: lanac konkurencija -> analiticar -> marketing -> koordinator
   const prije = s.pokretanja.length;
   const pr = await zovi('POST', '/api/pregled', {});
   ok(pr.status === 200, 'tjedni pregled se stavlja u red');
-  const lanac = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_tjedni'); return novi.length >= 3 && novi.every(zavrseno) ? novi : null; });
-  ok(lanac && lanac.length === 3 && lanac.every((p) => p.status === 'uspjeh'), 'lanac: sva tri agenta uspješna');
-  ok(lanac && JSON.stringify(lanac.map((p) => p.agent).sort()) === JSON.stringify(['analiticar', 'konkurencija', 'koordinator']), 'tjedni lanac: konkurencija, Analitičar mreža, koordinator');
+  const lanac = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_tjedni'); return novi.length >= 4 && novi.every(zavrseno) ? novi : null; });
+  ok(lanac && lanac.length === 4 && lanac.every((p) => p.status === 'uspjeh'), 'lanac: sva četiri agenta uspješna');
+  ok(lanac && JSON.stringify(lanac.map((p) => p.agent).sort()) === JSON.stringify(['analiticar', 'konkurencija', 'koordinator', 'marketing']), 'tjedni lanac: konkurencija, Analitičar mreža, voditelj marketinga, koordinator');
   s = await stanje();
   ok(s.izvjestaji.some((x) => x.naslov === 'Tjedni pregled (test)' && x.agent === 'koordinator'), 'sažetak koordinatora spremljen');
   const iz = (await zovi('GET', '/api/izvjestaj/' + s.izvjestaji.find((x) => x.agent === 'koordinator').id)).d;
   ok(iz.tijelo.includes('Za odluku'), 'cijeli tekst izvještaja se dohvaća');
 
-  // 3b. mjesečni pregled: konkurencija -> seo -> ai -> sadrzaj -> lokalno -> koordinator
+  // 3b. mjesečni pregled: konkurencija, seo, ai, sadrzaj, lokalno, trendovi, marketing, financije, propisi, koordinator
   const mj = await zovi('POST', '/api/pregled', { vrsta: 'mjesecni' });
   ok(mj.status === 200, 'mjesečni pregled se stavlja u red');
-  const lanacMj = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_mjesecni'); return novi.length >= 6 && novi.every(zavrseno) ? novi : null; }, 150000);
-  ok(lanacMj && lanacMj.length === 6 && lanacMj.every((p) => p.status === 'uspjeh'), `mjesečni lanac: svih 6 agenata uspješno (${lanacMj?.map((p) => p.agent + ':' + p.status).join(', ')})`);
-  ok(lanacMj && JSON.stringify(lanacMj.map((p) => p.agent).sort()) === JSON.stringify(['ai', 'konkurencija', 'koordinator', 'lokalno', 'sadrzaj', 'seo']), 'lanac sadrži točno ove agente (bez oglasa)');
+  const lanacMj = await cekaj((q) => { const novi = q.pokretanja.filter((p) => p.vrsta === 'pregled_mjesecni'); return novi.length >= 10 && novi.every(zavrseno) ? novi : null; }, 240000);
+  ok(lanacMj && lanacMj.length === 10 && lanacMj.every((p) => p.status === 'uspjeh'), `mjesečni lanac: svih 10 agenata uspješno (${lanacMj?.map((p) => p.agent + ':' + p.status).join(', ')})`);
+  ok(lanacMj && JSON.stringify(lanacMj.map((p) => p.agent).sort()) === JSON.stringify(['ai', 'financije', 'konkurencija', 'koordinator', 'lokalno', 'marketing', 'propisi', 'sadrzaj', 'seo', 'trendovi']), 'lanac sadrži točno ove agente (bez oglasa)');
   s = await stanje();
   for (const ime of ['SEO pregled (test)', 'ai (test)', 'sadrzaj (test)', 'lokalno (test)']) ok(s.izvjestaji.some((x) => x.naslov === ime), `izvještaj spremljen: ${ime}`);
   // registar koji je SEO agent ažurirao, provjera izravno na MCP-u
@@ -93,11 +92,9 @@ if (faza === 'faza1') {
     ok(zahtjevi2.find((z) => z.agent === 'oglasi') === undefined, 'oglasi se ne pokreću u pregledu');
   }
 
-  // 4. agent kojeg izvršitelj još nema
-  const z2 = (await zovi('POST', '/api/zadaci', { agent: 'materijal', opis: 'Provjera cijena materijala (test)' })).d;
-  const r2 = await zovi('POST', `/api/zadaci/${z2.id}/pokreni`, {});
-  ok(r2.status === 422 && r2.d.greska.includes('još nije dostupan'), 'agent bez definicije: jasna poruka, zadatak ostaje novi');
-  ok((await stanje()).zadaci.find((q) => q.id === z2.id).status === 'novo', 'zadatak ostaje "novo"');
+  // 4. svi agenti s ploče sada imaju definiciju; nepoznat agent ne prolazi
+  const z2 = await zovi('POST', '/api/zadaci', { agent: 'kreator', opis: 'Izrada videa (test)' });
+  ok(z2.status === 400 && z2.d.greska.includes('Nepoznat agent'), 'nepoznat agent se odbija, zadatak ne nastaje');
 
   // 5. razgovor: vlasnik piše koordinatoru → koordinator daje posao Sadržaju i traži pristup → Sadržaj radi sam → obavijest u razgovoru
   ok(await mirno(), 'red je prazan prije razgovora');
@@ -145,8 +142,7 @@ if (faza === 'faza2') {
   // Limit je prije ove faze postavljen na 0,01 USD, a potrošeno je više
   const prije = (await sviZahtjevi()).length;
   const z = (await zovi('POST', '/api/zadaci', { agent: 'koordinator', opis: 'Zadatak nakon limita (test)' })).d;
-  const pk = await zovi('POST', `/api/zadaci/${z.id}/pokreni`, {});
-  const p = await cekaj((s) => s.pokretanja.find((q) => q.id === pk.d.pokretanje_id && zavrseno(q)));
+  const p = await cekaj((s) => s.pokretanja.find((q) => q.id === z.pokretanje_id && zavrseno(q)));
   ok(p?.status === 'odbijeno_limit', `iznad limita se agent ne pokreće (${p?.status})`);
   ok(p?.trosak === 0 || p?.trosak == null, 'odbijeno pokretanje ne košta');
   const zad = (await stanje()).zadaci.find((q) => q.id === z.id);

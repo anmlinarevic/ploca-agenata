@@ -1,0 +1,205 @@
+// Ploča v3: leadovi i atribucija, zakazano i obveze, poruke s mreža, prijedlozi stranice (GitHub), kampanje (Meta).
+// Bez wranglera: prave migracije na SQLite bazi, GitHub i Meta su lažni (zamijenjen fetch). Izmišljeni podaci.
+// Upotreba: node scripts/v3-test.mjs
+import { createHmac } from 'node:crypto';
+import { d1, nova } from './d1-sqlite.mjs';
+import mcp from '../apps/mcp/src/index.js';
+import dashboard from '../apps/dashboard/src/index.js';
+import { V3 } from '../apps/mcp/src/alati-v3.js';
+import { napraviLead, uskladiLeadove, pregledLeadova, detaljLeada, urediLead, rucniLead, atribucijaIzTeksta, izvorIz } from '../packages/poslovanje/leadovi.js';
+import { zakazi, preuzmiDospjele, sljedeciRok, pregledObveza, pregledZakazanog } from '../packages/poslovanje/zakazano.js';
+import { dogadajiWebhooka, primiDogadaje, posaljiPoruku, upitiZaNacrt, spremiNacrt } from '../packages/poslovanje/poruke.js';
+import { provjeriSadrzaj, predloziStranicu, spojiPr, vratiPr, dopustenaPutanja } from '../packages/poslovanje/github.js';
+import { predloziKampanju, odluciKampanju, pokreniKampanju, osvjeziKampanje, pregledKampanja, javiKonverzije, googleCsv } from '../packages/poslovanje/kampanje.js';
+
+const ok = (c, m) => { if (!c) { console.error('PAO:', m); process.exitCode = 1; } else console.log('ok  ', m); };
+const baca = async (f, re, m) => { try { await f(); ok(false, `${m} (nije bacilo grešku)`); } catch (e) { ok(re.test(e.message), `${m} (${e.message})`); } };
+const DAN = 86400000;
+const prije = (dana) => new Date(Date.now() - dana * DAN).toISOString();
+const danas = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date());
+const zaDana = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date(Date.now() + n * DAN));
+
+const db = nova();
+db.exec(`INSERT INTO users (id, tenant_id, email, uloga) VALUES ('u1', 't1', 'vlasnik@primjer.hr', 'vlasnik'), ('u2', 't2', 'drugi@primjer.hr', 'vlasnik')`);
+const E = { DB: d1(db), DEV_USER: '*', WEB_ZAKUPAC: 't1', UPITI_ZAKUPAC: 't1', META_APP_SECRET: 'tajna', META_VERIFY_TOKEN: 'provjera' };
+const praviFetch = globalThis.fetch;
+globalThis.fetch = async (u) => { throw new Error(`neočekivan poziv van: ${u}`); };
+
+const ploca = async (put, tijelo, { tko = 'vlasnik@primjer.hr', metoda, env = E } = {}) => {
+  const r = await dashboard.fetch(new Request(`https://ploca.test${put}`, {
+    method: metoda || (tijelo ? 'POST' : 'GET'), headers: { 'x-dev-user': tko, 'content-type': 'application/json' }, body: tijelo ? JSON.stringify(tijelo) : undefined,
+  }), env);
+  const t = await r.text();
+  let d = {}; try { d = JSON.parse(t); } catch { d = { tekst: t }; }
+  return { status: r.status, d };
+};
+
+/* ---------------- Atribucija i leadovi ---------------- */
+const a = atribucijaIzTeksta('Poruka\nKako ste saznali za nas: Preporuka\nAtribucija: utm_source=meta; utm_medium=paid; fbclid=ABC; prvi_utm_source=tiktok; zlo=1');
+ok(a.rekao === 'preporuka' && a.atribucija.fbclid === 'ABC' && a.atribucija.prvi.utm_source === 'tiktok' && !a.atribucija.zlo, 'redak o atribuciji iz upita');
+ok(izvorIz(a.atribucija) === 'meta-oglas' && izvorIz({ gclid: 'x' }) === 'google-oglas' && izvorIz({ referrer: 'www.google.com' }) === 'google', 'izvor iz atribucije');
+ok(!JSON.stringify(atribucijaIzTeksta('Atribucija: utm_campaign=pero@primjer.hr; utm_source=x').atribucija).includes('@'), 'osobni podaci ne ulaze u atribuciju');
+
+db.exec(`INSERT INTO upiti (tenant_id, id, predmet, usluga, zadnja_aktivnost, kanal) VALUES ('t1', 'n1', 'Upit', 'igraonica', '${prije(3)}', 'email')`);
+db.prepare(`INSERT INTO upit_poruke (tenant_id, id, upit_id, od, kad, tekst, prilozi_json) VALUES ('t1', 'm1', 'n1', 'obrazac', ?, ?, '[]')`)
+  .run(prije(3), 'Termin\nKako ste saznali za nas: Instagram\nAtribucija: utm_source=meta; utm_medium=paid; utm_campaign=rodendani; fbclid=KLIK1');
+await uskladiLeadove(E, 't1');
+let l = db.prepare(`SELECT * FROM leadovi WHERE upit_id = 'n1'`).get();
+ok(l && l.stadij === 'novo' && l.kanal === 'web' && l.izvor === 'meta-oglas', 'lead nastaje iz upita s obrasca');
+await uskladiLeadove(E, 't1');
+ok(db.prepare('SELECT COUNT(*) AS n FROM leadovi').get().n === 1, 'ponovno usklađivanje ne udvostručuje');
+
+db.prepare(`INSERT INTO upit_poruke (tenant_id, id, upit_id, od, kad, tekst, prilozi_json) VALUES ('t1', 'm2', 'n1', 'mi', ?, 'Ponuda u prilogu', '["Ponuda_7-1-1_Pero.pdf"]')`).run(prije(2));
+db.exec(`INSERT INTO parra_ponude (tenant_id, id, broj, status, iznos, placeno, sinkronizirano) VALUES ('t1', 1, '7-1-1', 'Issued', 150, 0, '2026-12-01')`);
+await uskladiLeadove(E, 't1');
+l = db.prepare(`SELECT * FROM leadovi WHERE upit_id = 'n1'`).get();
+ok(l.stadij === 'ponuda' && l.ponuda_broj === '7-1-1' && l.vrijednost === 150, 'ponuda se veže iz priloga');
+db.exec(`UPDATE parra_ponude SET status = 'Accepted', placeno = 150 WHERE broj = '7-1-1'`);
+await uskladiLeadove(E, 't1');
+ok(db.prepare(`SELECT stadij FROM leadovi WHERE upit_id = 'n1'`).get().stadij === 'placeno', 'uplata iz Parre zatvara lead');
+
+const r2 = await rucniLead(E, 't1', { kanal: 'telefon', usluga: 'sivanje', izvor: 'preporuka' }, 'u1');
+await baca(() => urediLead(E, 't1', r2, { stadij: 'izgubljen' }, 'u1'), /Razlog/, 'izgubljen traži razlog');
+await urediLead(E, 't1', r2, { stadij: 'izgubljen', razlog: 'cijena' }, 'u1');
+const pl = await pregledLeadova(E, 't1');
+ok(pl.ukupno === 2 && pl.prihod === 150 && pl.izgubljeno === 1 && pl.lijevak[0].broj === 2 && pl.medijanOdgovoraSati >= 23, 'lijevak, prihod i vrijeme odgovora');
+ok((await pregledLeadova(E, 't2')).ukupno === 0 && (await detaljLeada(E, 't2', r2)) === null, 'drugi zakupac ne vidi leadove');
+ok((await ploca('/api/leadovi')).d.ukupno === 2 && (await ploca(`/api/leadovi/${r2}`)).d.stadij === 'izgubljen', 'ploča: leadovi i detalj');
+ok((await ploca('/api/leadovi/' + r2, { stadij: 'ponuda' }, { metoda: 'PUT', tko: 'drugi@primjer.hr' })).status === 400, 'drugi zakupac ne mijenja lead');
+ok((await ploca('/api/leadovi', { kanal: 'golub' })).status === 400, 'nepoznat kanal odbijen');
+
+/* ---------------- Zakazano i obveze ---------------- */
+await baca(() => zakazi(E, 't1', { vrsta: 'podsjetnik', kad: prije(1), opis: 'u prošlosti' }, 'ti'), /prošlosti/, 'ne zakazuje u prošlost');
+const z = await zakazi(E, 't1', { vrsta: 'zadatak', agent: 'seo', kad: new Date(Date.now() + DAN).toISOString(), opis: 'Provjeri pozicije' }, 'ti');
+ok((await preuzmiDospjele(E, 'zadatak')).length === 0, 'prije vremena se ne preuzima');
+ok((await preuzmiDospjele(E, 'zadatak', new Date(Date.now() + 2 * DAN))).length === 1 && (await preuzmiDospjele(E, 'zadatak', new Date(Date.now() + 2 * DAN))).length === 0, 'dospjelo se preuzima samo jednom');
+ok(sljedeciRok({ ponavljanje: 'mjesecno', dan: 15 }, '2026-12-16') === '2027-01-15', 'mjesečni rok prelazi u novu godinu');
+ok(sljedeciRok({ ponavljanje: 'mjesecno', dan: 31 }, '2027-02-01') === '2027-02-28', 'kraj mjeseca');
+ok(sljedeciRok({ ponavljanje: 'kvartalno', mjesec: 3, dan: 31 }, '2027-01-01') === '2027-03-31', 'kvartalni rok');
+const ob = await pregledObveza(E, 't1', danas);
+ok(ob.obveze.length === 4 && ob.prag.iznos === 60000, 'zadane obveze i prag');
+ok((await ploca('/api/obveze/doprinosi', { obavljeno: true })).status === 200, 'obveza označena obavljenom');
+const zk = await pregledZakazanog(E, 't1', danas);
+ok(zk.povijest.some((x) => x.id === z.id) && zk.zakazano.some((x) => x.vrsta === 'rok'), 'zakazano pokazuje rokove i povijest');
+
+/* ---------------- Alati za agente ---------------- */
+const alat = (ime) => V3.find((t) => t.name === ime);
+ok(!V3.some((t) => /spoji|odobri|pokreni|posalji/.test(t.name)), 'agenti nemaju alat za spajanje, odobravanje, pokretanje ni slanje');
+const sutra = new Date(Date.now() + DAN).toISOString();
+await baca(() => alat('zakazi').run({ vrsta: 'zadatak', agent: 'web', kad: sutra, opis: 'tuđi zadatak' }, { tenantId: 't1', agent: 'seo' }, E), /koordinator/, 'agent ne zakazuje posao drugome');
+await baca(() => alat('zakazi').run({ vrsta: 'zadatak', agent: 'propisi', kad: sutra, opis: 'izvan marketinga' }, { tenantId: 't1', agent: 'marketing' }, E), /marketin/i, 'voditelj marketinga zakazuje samo marketinškim agentima');
+ok(!!(await alat('zakazi').run({ vrsta: 'zadatak', agent: 'seo', kad: sutra, opis: 'marketinški posao' }, { tenantId: 't1', agent: 'marketing' }, E)).id, 'voditelj marketinga zakazuje SEO agentu');
+
+/* ---------------- Poruke s mreža ---------------- */
+const vrijeme = Date.now() - 3600000;
+const webhook = { object: 'instagram', entry: [{ id: 'IG1', messaging: [{ sender: { id: 'K1' }, recipient: { id: 'IG1' }, timestamp: vrijeme, message: { mid: 'mid1', text: 'Imate li slobodnu igraonicu? moj broj 091 234 5678' }, referral: { ad_id: 'AD9' } }] }] };
+ok(dogadajiWebhooka(webhook)[0].od === 'kupac', 'webhook se čita');
+const posalji = (tijelo, potpis, env = E) => mcp.fetch(new Request('https://mcp.test/meta/webhook', { method: 'POST', headers: { 'x-hub-signature-256': potpis, 'content-type': 'application/json' }, body: tijelo }), env);
+const sirovo = JSON.stringify(webhook);
+ok((await posalji(sirovo, 'sha256=00')).status === 403, 'krivi potpis odbijen');
+ok((await posalji(sirovo, `sha256=${createHmac('sha256', 'tajna').update(sirovo).digest('hex')}`)).status === 200, 'ispravan potpis prolazi');
+await posalji(sirovo, `sha256=${createHmac('sha256', 'tajna').update(sirovo).digest('hex')}`);
+const up = db.prepare(`SELECT * FROM upiti WHERE kanal = 'instagram'`).get();
+ok(up && up.usluga === 'igraonica' && db.prepare('SELECT COUNT(*) AS n FROM upit_poruke WHERE upit_id = ?').get(up.id).n === 1, 'poruka upisana jednom');
+ok(db.prepare('SELECT izvor FROM leadovi WHERE upit_id = ?').get(up.id).izvor === 'meta-oglas', 'lead s oglasa');
+const vg = (token) => mcp.fetch(new Request(`https://mcp.test/meta/webhook?hub.mode=subscribe&hub.verify_token=${token}&hub.challenge=123`), E);
+ok((await vg('provjera')).status === 200 && (await vg('krivo')).status === 403, 'provjera adrese webhooka');
+const nacrti = await upitiZaNacrt(E, 't1');
+ok(nacrti.some((x) => x.id === up.id) && !JSON.stringify(nacrti).includes('234 5678'), 'nacrti bez telefona');
+await spremiNacrt(E, 't1', up.id, 'Poštovani, termin provjeravamo i javljamo se.');
+ok(!(await upitiZaNacrt(E, 't1')).some((x) => x.id === up.id), 'isti upit ne dobiva drugi nacrt');
+await baca(() => posaljiPoruku(E, 't1', up.id, 'u1', 'Dobar dan'), /nije spojeno/, 'bez tokena nema slanja');
+const metaPozivi = [];
+globalThis.fetch = async (u, o = {}) => {
+  metaPozivi.push(`${o.method || 'GET'} ${u}`);
+  if (String(u).includes('/me/accounts')) return Response.json({ data: [{ id: 'STR1', access_token: 'page', instagram_business_account: { id: 'IG1' } }] });
+  return Response.json({ message_id: 'out1' });
+};
+await posaljiPoruku({ ...E, META_TOKEN: 't' }, 't1', up.id, 'u1', 'Dobar dan, imamo slobodno.');
+ok(metaPozivi.some((x) => x.includes('/STR1/messages')) && db.prepare(`SELECT nacrt FROM upiti WHERE id = ?`).get(up.id).nacrt === null, 'poslano na klik, nacrt obrisan');
+db.prepare(`UPDATE upit_poruke SET kad = ? WHERE upit_id = ? AND od = 'kupac'`).run(prije(2), up.id);
+await baca(() => posaljiPoruku({ ...E, META_TOKEN: 't' }, 't1', up.id, 'u1', 'Prekasno'), /24 sata/, 'nakon 24 sata ne šalje');
+await primiDogadaje(E, 't2', []);
+globalThis.fetch = async (u) => { throw new Error(`neočekivan poziv van: ${u}`); };
+
+/* ---------------- Sadržaj stranice ---------------- */
+const uzor = '<html><head><script src="/js/a.js"></script></head><body><header class="vrh"><a href="/">P</a></header><main></main><footer class="podnozje">F</footer><script src="/js/zajednicko.js" defer></script></body></html>';
+const odbija = (html, m) => baca(async () => provjeriSadrzaj('x.html', html, '', [uzor], 'piccoliniplay.hr'), /./, `odbija: ${m}`);
+await odbija('<script>alert(1)</script>', 'nova skripta');
+await odbija('<script>alert(1)</script foo>', 'skripta s čudnim zatvaranjem');
+await odbija('<script src=//zlo.example/x.js>', 'nezatvorena skripta');
+await odbija('<svg/onload=alert(1)>', 'on* bez razmaka');
+await odbija('<a href="x"onclick=alert(1)>a</a>', 'on* iza navodnika');
+await odbija('<a href="&#106;avascript:alert(1)">a</a>', 'kodirana javascript adresa');
+await odbija('<button formaction="https://zlo.example/p">a</button>', 'formaction');
+await odbija('<form action=https://zlo.example/p></form>', 'obrazac bez navodnika');
+await odbija('<img srcset="https://zlo.example/a.png 2x">', 'vanjski srcset');
+await odbija('<style>a{background:url(https://zlo.example/a.png)}</style>', 'vanjski url u stilu');
+await odbija('<iframe src="/x"></iframe>', 'iframe');
+provjeriSadrzaj('x.html', `${uzor}<a href="https://www.instagram.com/x">Instagram</a><p>online rezervacija = lako</p>`, '', [uzor], 'piccoliniplay.hr');
+ok(true, 'obična stranica prolazi');
+ok(!dopustenaPutanja('worker/index.js') && !dopustenaPutanja('../x.html') && !dopustenaPutanja('js/a.js') && dopustenaPutanja('akcija/ljeto/index.html'), 'dopuštene putanje');
+
+/* ---------------- Prijedlog stranice preko GitHuba ---------------- */
+const gh = { datoteke: { 'index.html': uzor, 'sitemap.xml': '<urlset>\n</urlset>' }, pozivi: [], upisano: {} };
+const b64 = (t) => Buffer.from(t).toString('base64');
+globalThis.fetch = async (u, o = {}) => {
+  const url = new URL(u), m = o.method || 'GET', put = url.pathname;
+  gh.pozivi.push(`${m} ${put}`);
+  const dat = /\/contents\/(.*)$/.exec(put);
+  if (dat && m === 'GET') { const p = decodeURIComponent(dat[1]); return gh.datoteke[p] ? Response.json({ sha: `sha-${p}`, content: b64(gh.datoteke[p]), size: gh.datoteke[p].length }) : new Response('{}', { status: 404 }); }
+  if (dat && m === 'PUT') { gh.upisano[decodeURIComponent(dat[1])] = JSON.parse(o.body); return Response.json({}); }
+  if (put.endsWith('/git/ref/heads/main')) return Response.json({ object: { sha: 'osnova' } });
+  if (put.endsWith('/git/refs') && m === 'POST') return Response.json({});
+  if (put.endsWith('/pulls') && m === 'POST') { gh.pr = JSON.parse(o.body); return Response.json({ number: 5, html_url: 'https://github.example/pr/5' }); }
+  if (put.endsWith('/pulls/5') && m === 'GET') return Response.json({ head: { ref: gh.pr.head, sha: 'vrh' }, state: 'open' });
+  if (put.endsWith('/pulls/5/merge')) { gh.spojeno = JSON.parse(o.body); return Response.json({}); }
+  return Response.json({});
+};
+const G = { ...E, GITHUB_TOKEN: 'x', GITHUB_API: 'https://gh.test', WEB_DOMENA: 'piccoliniplay.hr', WEB_REPO: 'primjer/stranica' };
+const stranica = { smjestaj: 'vodic', razlog: 'ljudi to traže', slug: 'rodendan-kod-kuce', naslov: 'Rođendan kod kuće', opis_meta: 'Opis', podnaslov: 'Podnaslov', odjeljci: [{ naslov: '<script>x</script>', tekst: 'Tekst' }] };
+const pr = await predloziStranicu(G, 't1', stranica, 'web');
+const html = Buffer.from(gh.upisano['vodici/rodendan-kod-kuce.html'].content, 'base64').toString();
+ok(pr.broj === 5 && gh.pr.head.startsWith('agent/') && gh.pr.base === 'main' && gh.upisano['sitemap.xml'], 'PR na vlastitoj grani, sa sitemapom');
+ok(!html.includes('<script>x</script>') && html.includes('&lt;script&gt;') && html.includes('/js/zajednicko.js'), 'sadržaj agenta je tekst, skripte iz predloška');
+ok(!gh.pozivi.some((x) => x.includes('/merge')), 'prijedlog se ne spaja sam');
+await baca(() => vratiPr(G, 't2', 'glavna', 5, 'promijeni naslov'), /ne postoji/, 'drugi zakupac ne dira prijedlog');
+await spojiPr(G, 't1', 'glavna', 5);
+ok(gh.spojeno.sha === 'vrh' && db.prepare(`SELECT status FROM pull_requesti WHERE broj = 5`).get().status === 'spojen', 'spajanje na klik, uz provjeru sha');
+
+/* ---------------- Kampanje ---------------- */
+const prijedlog = { naziv: 'Rođendani u siječnju', tekst: 'Najam igraonice za rođendane.', cilj: 'posjet', usluga: 'igraonica', strop: 40, od: zaDana(1), do: zaDana(10), razlog: 'upiti padaju u siječnju' };
+await baca(() => predloziKampanju(E, 't1', { ...prijedlog, strop: 5000 }, 'oglasi'), /strop/, 'strop ima gornju granicu');
+const k = await predloziKampanju(E, 't1', prijedlog, 'marketing');
+let meta = [], spend = '0', brojId = 0;
+globalThis.fetch = async (u, o = {}) => {
+  const put = new URL(u).pathname.replace(/^\/v[\d.]+\//, '');
+  meta.push({ put, tijelo: o.body ? JSON.parse(o.body) : null });
+  await new Promise((r) => setTimeout(r, 5));
+  if (put.endsWith('/insights')) return Response.json({ data: [{ spend, impressions: '100', clicks: '5' }] });
+  return Response.json({ id: `id${++brojId}` });
+};
+const M = { ...E, META_ADS_TOKEN: 't', META_OGLASNI_RACUN: '1', META_STRANICA_OGLASA: '2', META_URL: 'https://meta.test', WEB_DOMENA: 'piccoliniplay.hr', META_PIXEL_ID: '3' };
+await baca(() => pokreniKampanju(M, 't1', k.id), /odobrena/, 'bez odobrenja se ne pokreće');
+ok(meta.length === 0, 'ništa nije poslano Meti');
+await odluciKampanju(M, 't1', k.id, { odluka: 'odobri', strop: 30 }, 'u1');
+const dva = await Promise.allSettled([pokreniKampanju(M, 't1', k.id), pokreniKampanju(M, 't1', k.id)]);
+ok(dva.filter((x) => x.status === 'fulfilled').length === 1 && meta.filter((x) => x.put === 'act_1/campaigns').length === 1, 'dvostruki klik stvara jednu kampanju');
+const adset = meta.find((x) => x.put === 'act_1/adsets').tijelo;
+ok(adset.lifetime_budget === 3000 && adset.status === 'PAUSED', 'proračun skupa oglasa jednak odobrenom stropu');
+spend = '29.9';
+await osvjeziKampanje(M, 't1');
+ok((await pregledKampanja(M, 't1')).kampanje[0].status === 'zavrsena', 'pauzira se kad se strop potroši');
+await baca(() => pokreniKampanju(M, 't1', k.id), /odobrena|Strop/, 'potrošena kampanja se ne pokreće opet');
+meta = [];
+ok((await javiKonverzije(M, 't1')) === 1 && JSON.stringify(meta).includes('KLIK1') && !/primjer\.hr|Pero/.test(JSON.stringify(meta)), 'konverzija samo s identifikatorom klika');
+ok((await javiKonverzije(M, 't1')) === 0, 'konverzija se javlja jednom');
+db.exec(`UPDATE leadovi SET atribucija_json = '{"gclid":"=1+1,x"}' WHERE upit_id = 'n1'`);
+ok(!(await googleCsv(E, 't1')).split('\n').some((r) => r.startsWith('=')), 'CSV bez formula');
+
+/* ---------------- Ploča: ostale rute ---------------- */
+globalThis.fetch = async (u) => { throw new Error(`neočekivan poziv van: ${u}`); };
+for (const put of ['/api/zakazano', '/api/obveze', '/api/webovi', '/api/cjenik', '/api/kampanje', '/api/izvjestaji', '/api/konekcije']) ok((await ploca(put)).status === 200, `ploča: ${put}`);
+ok((await ploca('/api/postavke', { raspored: true, limit_usd: 20 })).status === 200 && (await ploca('/api/postavke', { uloga: 'admin' })).status === 400 && (await ploca('/api/postavke', { limit_usd: 9999 })).status === 400, 'postavke: samo dopuštene');
+ok((await ploca(`/api/kampanje/${k.id}/pokreni`, {}, { tko: 'drugi@primjer.hr' })).status === 400, 'drugi zakupac ne pokreće kampanju');
+globalThis.fetch = praviFetch;
