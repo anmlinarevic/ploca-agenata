@@ -99,31 +99,40 @@
       '<div class="koordgumb">' + gumb('konekcije', 'Konekcije', '/konekcije.html', 'konekcije', a) + gumb('izvori', 'Izvori i pravila', '/izvori.html', 'konekcije', a) + '</div>';
     crtajKartice(a, od);
   }
-  /* Traka s karticama odjela ispod naslova; naslov postaje ime odjela, a naziv stranice ide u nadnaslov. */
+  /* Zaglavlje kao u prototipu: ime odjela, opis i traka kartica. Sve ostalo uz naslov (gumbi, stanje veze, podnaslov)
+   * seli ispod zaglavlja, da traka kartica na svakoj stranici bude na istoj visini. Pregled koristi vlastitu traku (#u-tabovi). */
   function crtajKartice(a, od) {
-    var stara = document.getElementById('kartice-odjela');
-    if (stara) stara.remove();
-    var h1 = document.querySelector('.zaglavlje h1');
-    if (h1 && h1.getAttribute('data-izvorni')) { h1.textContent = h1.getAttribute('data-izvorni'); h1.removeAttribute('data-izvorni'); var op = document.getElementById('opis-odjela'); if (op) op.remove(); }
-    if (!od || !h1) return;
-    var stranica = od.s.filter(function (t) { return t[0] === a; })[0];
+    var stara = document.getElementById('kartice-odjela'); if (stara) stara.remove();
+    var staraOpis = document.getElementById('opis-odjela'); if (staraOpis) staraOpis.remove();
+    var h1 = document.querySelector('.zaglavlje h1'), zag = document.querySelector('.zaglavlje'), traka = document.getElementById('u-tabovi');
+    var pregled = !od && a === 'pregled' && !!traka;
+    if (traka) traka.hidden = !pregled;
+    if (!h1 || !zag || (!od && !pregled)) { if (zag) { zag.classList.remove('s-tabovima'); zag.style.minHeight = ''; } return; }
     var nad = document.querySelector('.zaglavlje .nadnaslov');
-    if (nad && nad.firstChild && nad.firstChild.nodeType === 3 && !nad.getAttribute('data-n')) { nad.firstChild.nodeValue = stranica[1] + ' · '; nad.setAttribute('data-n', '1'); }
-    h1.setAttribute('data-izvorni', h1.textContent); h1.textContent = od.naziv;
-    var host = h1.parentNode;
-    var p = document.createElement('p'); p.id = 'opis-odjela'; p.className = 'opis-odjela'; var mo = document.querySelector('meta[name="opis-stranice"]'); p.textContent = mo ? mo.content : od.opis; host.appendChild(p);
-    var omot = document.querySelector('.zaglavlje .omot');
-    var t = document.createElement('div'); t.id = 'kartice-odjela'; t.className = 'tabbar'; t.setAttribute('role', 'tablist');
-    t.innerHTML = od.s.map(function (x) { return '<a class="tabb" role="tab" href="' + x[2] + '" aria-selected="' + (x[0] === a) + '">' + x[1] + '</a>'; }).join('');
-    omot.appendChild(t);
-    /* Sve što stranica ima uz naslov (gumbi, stanje veze, podnaslov) seli ispod zaglavlja, da traka kartica uvijek bude na istoj visini. */
-    var zag = document.querySelector('.zaglavlje'), glavni = document.querySelector('main'), red = zag.querySelector('.red-zaglavlja');
+    if (od) {
+      var stranica = od.s.filter(function (t) { return t[0] === a; })[0];
+      if (nad && nad.firstChild && nad.firstChild.nodeType === 3 && !nad.getAttribute('data-n')) { nad.firstChild.nodeValue = stranica[1] + ' · '; nad.setAttribute('data-n', '1'); }
+      h1.textContent = od.naziv;
+    }
+    var p = document.createElement('p'); p.id = 'opis-odjela'; p.className = 'opis-odjela';
+    var mo = document.querySelector('meta[name="opis-stranice"]');
+    p.textContent = mo ? mo.content : od ? od.opis : 'Brojke, što čeka tebe i što su agenti napravili.'; h1.parentNode.appendChild(p);
+    var omot = zag.querySelector('.omot');
+    if (od) {
+      var t = document.createElement('div'); t.id = 'kartice-odjela'; t.className = 'tabbar'; t.setAttribute('role', 'tablist');
+      t.innerHTML = od.s.map(function (x) { return '<a class="tabb" role="tab" href="' + x[2] + '" aria-selected="' + (x[0] === a) + '">' + x[1] + '</a>'; }).join('');
+      omot.appendChild(t);
+    }
+    var glavni = document.querySelector('main'), red = zag.querySelector('.red-zaglavlja');
     if (glavni && red) {
       var kut = document.getElementById('akcije-stranice');
       if (!kut) { kut = document.createElement('div'); kut.id = 'akcije-stranice'; kut.className = 'akcije-stranice'; glavni.insertBefore(kut, glavni.firstChild); }
       var naslovni = red.firstElementChild;
       Array.prototype.slice.call(naslovni.children).forEach(function (el) { if (el !== h1 && el.id !== 'opis-odjela' && !el.classList.contains('nadnaslov')) kut.appendChild(el); });
       Array.prototype.slice.call(red.children).forEach(function (el) { if (el !== naslovni) kut.appendChild(el); });
+      Array.prototype.slice.call(omot.children).forEach(function (el) {
+        if (el !== red && !el.classList.contains('tabbar') && !el.classList.contains('mtabovi') && !el.classList.contains('tabovi')) kut.appendChild(el);
+      });
     }
     zag.classList.add('s-tabovima');
     uskladiVisinu();
@@ -366,7 +375,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden && (KO.otvoren || KO.radi || KO.agenti)) ucitajRazgovor(); });
   if (document.body) umetniKoordinatora(); else document.addEventListener('DOMContentLoaded', umetniKoordinatora);
 
-  window.PL = { ODJELI: ODJELI, NAZIV_ODJELA: NAZIV_ODJELA, AGENTI: AGENTI, AG: AG, odjelAgenta: odjelAgenta, ikona: ikona, otvoriKoordinatora: otvoriKoordinatora };
+  window.PL = { osvjeziZaglavlje: function () { if (document.getElementById('bocna-nav')) crtaj(); }, ODJELI: ODJELI, NAZIV_ODJELA: NAZIV_ODJELA, AGENTI: AGENTI, AG: AG, odjelAgenta: odjelAgenta, ikona: ikona, otvoriKoordinatora: otvoriKoordinatora };
 })();
 
 /* Zajednički dropdown (BIRAC): isti izgled za razdoblje, račun, mrežu, filtere. Opcije su gumbi s istim data-atributima kao

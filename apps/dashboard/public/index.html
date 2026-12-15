@@ -368,6 +368,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
         </button>
       </div>
     </div>
+    <div class="tabbar" id="u-tabovi" role="tablist" aria-label="Brojke" hidden></div>
     <div class="stanje-veze">
       <span class="veza" id="veza"><i></i><span>Povezujem se s podacima…</span></span>
       <span id="korisnik"></span>
@@ -399,7 +400,6 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
 
   <!-- ── Pregled za upravu: stvarne brojke iz Parre, kalendara, skladišta, Mete i agenata ── -->
   <section data-pogled="pregled" aria-label="Pregled">
-    <div class="tabbar" id="u-tabovi" role="tablist" aria-label="Brojke"></div>
     <div class="kpi-red sest" id="u-kpi"><p class="prazno">Učitavam…</p></div>
     <div class="uprava-dva">
       <section class="kartica okvir" aria-labelledby="h-u-ceka">
@@ -751,9 +751,10 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     $('#podizbornik').hidden = !mkt;
     var z = ZAGLAVLJA[p];
     $('#nadnaslov').textContent = (ZAKUPAC ? ZAKUPAC + ' · ' : '') + z[0];
-    $('#naslov').textContent = z[1];
+    if (!window.PL || !window.PL.osvjeziZaglavlje) $('#naslov').textContent = z[1];
     $('#tjedan-info').textContent = p === 'pregled' ? TJEDAN.dugo : TJEDAN.kratko;
     document.title = z[1] + (ZAKUPAC ? ' · ' + ZAKUPAC : '');
+    if (window.PL && window.PL.osvjeziZaglavlje) { $('#naslov').textContent = z[1]; window.PL.osvjeziZaglavlje(); }
     if (skrol) window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', function () { pokaziPogled(true); });

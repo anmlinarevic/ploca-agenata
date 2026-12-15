@@ -321,3 +321,5 @@ html.ima-bocnu body .zaglavlje .nadnaslov { display: none; }
 .akcije-stranice:empty { display: none; }
 .akcije-stranice .sitno { flex: 1 1 280px; margin: 0; }
 .akcije-stranice .kontrole { margin-left: auto; }
+.akcije-stranice .zaglavlje-desno { margin-left: auto; }
+.akcije-stranice .stanje-veze { flex-basis: 100%; }
