@@ -66,29 +66,72 @@
       '/zakazano.html': 'zakazano', '/propisi.html': 'propisi', '/konekcije.html': 'konekcije', '/izvjestaji.html': 'izvjestaji', '/prodaja.html': 'prodaja', '/skladiste.html': 'proizvodnja', '/mreze.html': 'mreze', '/financije.html': 'financije', '/web.html': 'web', '/kalendar.html': 'kalendar', '/izvori.html': 'izvori', '/upiti.html': 'upiti' };
     return m[p] || m[p + '.html'] || ''; // hosting skida .html (/mreze.html → /mreze)
   }
+  /* Tri odjela kao u prototipu: svaki ima traku s karticama (stranice odjela). */
+  var IK2 = {
+    pregled: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+    izvjestaji: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+    prodaja: '<path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h8"/>',
+    marketing: '<path d="M3 10v4h4l8 4V6l-8 4H3z"/><path d="M18 9a4 4 0 0 1 0 6M8 15l1 5h3"/>',
+    operations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    konekcije: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>'
+  };
+  function ik2(n) { return '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">' + IK2[n] + '</svg>'; }
+  var NAV = [
+    { id: 'prodaja', naziv: 'Prodaja i financije', ton: '#2f6a4c', opis: 'Upiti iz svih kanala, leadovi od prvog klika do uplate, cjenik i novac.',
+      s: [['upiti', 'Upiti', '/upiti.html'], ['leadovi', 'Leadovi', '/leadovi.html'], ['prodaja', 'Prodaja', '/prodaja.html'], ['cjenik', 'Cjenik', '/cjenik.html'], ['financije', 'Financije', '/financije.html']] },
+    { id: 'marketing', naziv: 'Marketing', ton: '#a33a6b', opis: 'Mreže, kampanje, objave, knjižnica materijala i web stranice.',
+      s: [['mreze', 'Mreže', '/mreze.html'], ['kampanje', 'Kampanje', '/kampanje.html'], ['objave', 'Objave', '/objave.html'], ['knjiznica', 'Knjižnica', '/knjiznica.html'], ['web', 'Web', '/web.html']] },
+    { id: 'operations', naziv: 'Operations', ton: '#2f5f8f', opis: 'Zadaci i odluke, zakazano, narudžbe, proizvodnja, propisi i agenti.',
+      s: [['svi', 'Zadaci i odluke', '/#svi'], ['zakazano', 'Zakazano', '/zakazano.html'], ['kalendar', 'Kalendar narudžbi', '/kalendar.html'], ['proizvodnja', 'Proizvodnja', '/skladiste.html'], ['propisi', 'Propisi i obveze', '/propisi.html'], ['agenti', 'Agenti', '/#agenti']] }
+  ];
+  var BROJEVI = {};
+  function odjelZa(a) { for (var i = 0; i < NAV.length; i++) for (var j = 0; j < NAV[i].s.length; j++) if (NAV[i].s[j][0] === a) return NAV[i]; return null; }
   function crtaj() {
-    var a = aktivno();
-    function veza(id, naziv, href, ik) { return '<a href="' + href + '"' + (a === id ? ' aria-current="page"' : '') + '>' + ikona(ik) + '<span>' + naziv + '</span></a>'; }
+    var a = aktivno(), od = odjelZa(a);
+    function gumb(id, naziv, href, ik, a) { return '<a class="nav" href="' + href + '"' + (a === id ? ' aria-current="page"' : '') + '>' + ik2(ik) + '<span class="t">' + naziv + '</span></a>'; }
     var el = document.getElementById('bocna-nav');
     if (!el) return;
-    el.innerHTML = '<span class="nav-grupa">Uprava</span>' + veza('pregled', 'Pregled', '/', 'pregled') +
-      '<button type="button" class="nav-gumb" data-koordinator="">' + ikona('razgovor') + '<span>Koordinator</span></button>' + veza('izvjestaji', 'Izvještaji', '/izvjestaji.html', 'zadaci') +
-      '<span class="nav-grupa">Prodaja i novac</span>' + veza('upiti', 'Upiti', '/upiti.html', 'upiti') + veza('leadovi', 'Leadovi', '/leadovi.html', 'prodaja') +
-      veza('prodaja', 'Prodaja', '/prodaja.html', 'prodaja') + veza('cjenik', 'Cjenik', '/cjenik.html', 'financije') + veza('financije', 'Financije', '/financije.html', 'financije') +
-      '<span class="nav-grupa">Marketing</span>' + veza('mreze', 'Mreže', '/mreze.html', 'mreze') + veza('kampanje', 'Kampanje', '/kampanje.html', 'mreze') +
-      veza('objave', 'Objave', '/objave.html', 'mreze') + veza('knjiznica', 'Knjižnica', '/knjiznica.html', 'mreze') + veza('web', 'Web', '/web.html', 'web') +
-      '<span class="nav-grupa">Rad</span>' + veza('svi', 'Zadaci', '/#svi', 'zadaci') + veza('zakazano', 'Zakazano', '/zakazano.html', 'kalendar') +
-      veza('kalendar', 'Kalendar', '/kalendar.html', 'kalendar') + veza('proizvodnja', 'Proizvodnja', '/skladiste.html', 'proizvodnja') +
-      veza('propisi', 'Propisi i obveze', '/propisi.html', 'kalendar') + veza('agenti', 'Agenti', '/#agenti', 'agenti') +
-      '<span class="nav-grupa">Postavke</span>' + veza('konekcije', 'Konekcije', '/konekcije.html', 'izvori') + veza('izvori', 'Izvori i pravila', '/izvori.html', 'izvori');
+    el.innerHTML = '<div class="vrhnav">' + gumb('pregled', 'Pregled', '/', 'pregled', a) + gumb('izvjestaji', 'Izvještaji', '/izvjestaji.html', 'izvjestaji', a) + '</div>' +
+      NAV.map(function (o) {
+        var br = BROJEVI[o.id] ? '<span class="br">' + BROJEVI[o.id] + '</span>' : '';
+        return '<a class="nav nav-odjel" style="--ton:' + o.ton + '" href="' + o.s[0][2] + '"' + (od === o ? ' aria-current="page"' : '') + '>' + ik2(o.id) + '<span class="t">' + o.naziv + '</span>' + br + '</a>';
+      }).join('') +
+      '<div class="koordgumb">' + gumb('konekcije', 'Konekcije', '/konekcije.html', 'konekcije', a) + gumb('izvori', 'Izvori i pravila', '/izvori.html', 'konekcije', a) + '</div>';
+    crtajKartice(a, od);
+  }
+  /* Traka s karticama odjela ispod naslova; naslov postaje ime odjela, a naziv stranice ide u nadnaslov. */
+  function crtajKartice(a, od) {
+    var stara = document.getElementById('kartice-odjela');
+    if (stara) stara.remove();
+    var h1 = document.querySelector('.zaglavlje h1');
+    if (h1 && h1.getAttribute('data-izvorni')) { h1.textContent = h1.getAttribute('data-izvorni'); h1.removeAttribute('data-izvorni'); var op = document.getElementById('opis-odjela'); if (op) op.remove(); }
+    if (!od || !h1) return;
+    var stranica = od.s.filter(function (t) { return t[0] === a; })[0];
+    var nad = document.querySelector('.zaglavlje .nadnaslov');
+    if (nad && nad.firstChild && nad.firstChild.nodeType === 3 && !nad.getAttribute('data-n')) { nad.firstChild.nodeValue = stranica[1] + ' · '; nad.setAttribute('data-n', '1'); }
+    h1.setAttribute('data-izvorni', h1.textContent); h1.textContent = od.naziv;
+    var host = h1.parentNode;
+    var p = document.createElement('p'); p.id = 'opis-odjela'; p.className = 'opis-odjela'; p.textContent = od.opis; host.appendChild(p);
+    var omot = document.querySelector('.zaglavlje .omot');
+    var t = document.createElement('div'); t.id = 'kartice-odjela'; t.className = 'tabbar'; t.setAttribute('role', 'tablist');
+    t.innerHTML = od.s.map(function (x) { return '<a class="tabb" role="tab" href="' + x[2] + '" aria-selected="' + (x[0] === a) + '">' + x[1] + '</a>'; }).join('');
+    omot.appendChild(t);
+  }
+  function brojevi() {
+    fetch('/api/upiti', { headers: { accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !d.upiti) return;
+      BROJEVI.prodaja = d.upiti.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; }).length || '';
+      crtaj();
+    }).catch(function () {});
   }
   function umetni() {
     if (document.getElementById('bocna')) return;
     var as = document.createElement('aside');
     as.className = 'bocna'; as.id = 'bocna'; as.setAttribute('aria-label', 'Odjeli');
-    as.innerHTML = '<a class="marka" href="/"><span class="marka-znak" aria-hidden="true">P</span><span><b>Piccolini Play</b><span>Ploča tvrtke</span></span></a><nav class="bocna-nav" id="bocna-nav"></nav>';
+    as.innerHTML = '<a class="marka" href="/"><img src="/logo.webp" alt="" width="56" height="56"><span><b>Piccolini Play</b><span>Ploča tvrtke</span></span></a><nav class="bocna-nav" id="bocna-nav"></nav>';
     document.body.insertBefore(as, document.body.firstChild);
     crtaj();
+    brojevi();
   }
   document.documentElement.classList.add('ima-bocnu');
   if (document.body) umetni(); else document.addEventListener('DOMContentLoaded', umetni);

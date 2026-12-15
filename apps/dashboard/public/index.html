@@ -48,6 +48,10 @@ p { margin: 0; }
 .podizbornik a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* Poslovno: ovaj tjedan, odjeli, danas */
+.kpi.ton-zeleno { --ton: #2f6a4c; --ton-soft: #e8f3ed; } .kpi.ton-crveno { --ton: #a0452f; --ton-soft: #f9ece7; } .kpi.ton-plavo { --ton: #2f5f8f; --ton-soft: #eaf2f9; }
+.kpi.ton-ruza { --ton: #a33a6b; --ton-soft: #f8ecf2; } .kpi.ton-jantar { --ton: #8a5a00; --ton-soft: #fbf1da; } .kpi.ton-ljubicasto { --ton: #5b4a82; --ton-soft: #f0edf8; }
+.kpi[class*="ton-"] { background: var(--ton-soft); border-top: 4px solid var(--ton); } .kpi[class*="ton-"] .broj { color: var(--ton); }
+.kpi[class*="ton-"]:hover { border-color: var(--ton); } .kpi.pozor .broj { color: var(--danger); }
 .kpi-red { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .kpi { padding: 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none; color: var(--ink); }
 a.kpi:hover { border-color: var(--line-strong); color: var(--ink); }
@@ -1113,7 +1117,8 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
   function odjelAg(id) { return window.PL ? window.PL.odjelAgenta(id) : 'uprava'; }
   function nazivOdjela(id) { return (window.PL && window.PL.NAZIV_ODJELA[id]) || id; }
   function kpiHtml(naziv, broj, opis, izvor, link, pozor) {
-    return '<a class="kartica kpi' + (pozor ? ' pozor' : '') + '" href="' + link + '"><span class="naziv">' + esc(naziv) + '</span><span class="broj">' + broj + '</span><span class="opis">' + opis + '</span>' + (izvor ? '<span class="izvor">' + esc(izvor) + '</span>' : '') + '</a>';
+    var ton = /^(Prihod|Naplaćeno)/.test(naziv) ? 'zeleno' : /^Čeka/.test(naziv) ? 'crveno' : /^Ovaj tjedan/.test(naziv) ? 'plavo' : /^(Instagram|Facebook|TikTok)/.test(naziv) ? 'ruza' : /^Skladište/.test(naziv) ? 'jantar' : 'ljubicasto';
+    return '<a class="kartica kpi ton-' + ton + (pozor ? ' pozor' : '') + '" href="' + link + '"><span class="naziv">' + esc(naziv) + '</span><span class="broj">' + broj + '</span><span class="opis">' + opis + '</span>' + (izvor ? '<span class="izvor">' + esc(izvor) + '</span>' : '') + '</a>';
   }
 
   /* Jedan popis „Čeka tebe”: odluke agenata, upozorenja i stvari koje moraš napraviti sama. */
