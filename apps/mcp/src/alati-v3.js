@@ -139,12 +139,16 @@ export const V3 = [
   },
   {
     name: 'predlozi_kampanju',
-    description: `Nova kampanja na zadanom kanalu (${KANALI.join(', ')}). Strop kampanje (najviše ${MAX_STROP} €) biraš ti, ali zbroj stropova kampanja koje počinju u istom mjesecu ne smije prijeći mjesečni budžet koji je odredio vlasnik (provjerava ploča; vidi budzet u dohvati_kampanje). Ako vlasnik dopušta samostalno vođenje, kampanja je odmah odobrena i ploča je sama pokreće (samo kanal meta); inače čeka vlasnika. Kanale osim mete ploča ne pokreće: vlasnik ih pokreće ručno prema tvom opisu i upisuje brojke. Tekst i naslov su onakvi kako idu u oglas. Slika: kljuc fotografije iz knjižnice (dohvati_knjiznicu). Pojačanje vlastite objave: objava_kanal (instagram ili facebook) i objava_id iz dohvati_mreze (objava: 1); tada slika i tekst dolaze iz objave. Landing: zadaj agentu web zadatak s ovim kampanja_id, ili navedi postojeću landing_url.`,
+    description: `Nova kampanja na zadanom kanalu (${KANALI.join(', ')}). Strop kampanje (najviše ${MAX_STROP} €) biraš ti, ali zbroj stropova kampanja koje počinju u istom mjesecu ne smije prijeći mjesečni budžet koji je odredio vlasnik (provjerava ploča; vidi budzet u dohvati_kampanje). Ako vlasnik dopušta samostalno vođenje, kampanja je odmah odobrena i ploča je sama pokreće (samo kanal meta); inače čeka vlasnika. Kanale osim mete ploča ne pokreće: vlasnik ih pokreće ručno prema tvom opisu i upisuje brojke. Tekst i naslov su onakvi kako idu u oglas. Slika: kljuc fotografije iz knjižnice (dohvati_knjiznicu). Pojačanje vlastite objave: objava_kanal (instagram ili facebook) i objava_id iz dohvati_mreze (objava: 1); tada slika i tekst dolaze iz objave. Landing: zadaj agentu web zadatak s ovim kampanja_id, ili navedi postojeću landing_url. Postavke po kanalu (postavke): Google traži kljucne_rijeci (1–20; "fraza" ili [točno]), negativne, naslovi (3–15, svaki najviše 30 znakova), opisi (2–4, najviše 90 znakova), cpc_max u €; ChatGPT oglasi traže slika_kljuc, naslov 3–50 i tekst do 100 znakova, kontekst (1–5 fraza o čemu razgovor treba biti), publika.cijela_hrvatska; Pinterest traži slika_kljuc i publika.cijela_hrvatska, a kljucne_rijeci su neobavezne. Kanali bez upisanih pristupa ostaju ručni (vidi povezani u dohvati_kampanje).`,
     inputSchema: s({
       kanal: { type: 'string', enum: KANALI }, objava_kanal: { type: 'string', enum: ['instagram', 'facebook'] }, objava_id: str,
       naziv: str, tekst: str, naslov: str, cilj: { type: 'string', enum: ['posjet', 'poruke'] }, usluga: { type: 'string', enum: ['igraonica', 'sivanje', 'ostalo'] },
       strop: { type: 'number' }, od: str, do: str, razlog: str, slika_kljuc: str, landing_url: str,
       publika: s({ cijela_hrvatska: { type: 'boolean' }, radijus_km: { type: 'integer' }, dob_od: { type: 'integer' }, dob_do: { type: 'integer' } }),
+      postavke: s({
+        kljucne_rijeci: { type: 'array', items: str }, negativne: { type: 'array', items: str }, naslovi: { type: 'array', items: str }, opisi: { type: 'array', items: str },
+        kontekst: { type: 'array', items: str }, cpc_max: { type: 'number' },
+      }),
     }, ['naziv', 'tekst', 'cilj', 'strop', 'od', 'do', 'razlog']),
     run: async (a, ctx, env) => {
       const r = await predloziKampanju(env, ctx.tenantId, a, ctx.agent);

@@ -4,6 +4,8 @@
  * proračunom (lifetime_budget) jednakim stropu, pa Meta sama ne troši više; ploča je uz to pauzira kad se strop dosegne ili istekne
  * datum. Samo Meta se pokreće automatski; ostali kanali se vode ručno (brojke upisuje vlasnik). Token za pisanje ima samo dashboard. */
 
+import { GreskaKampanje, ADAPTERI, povezaniKanali, provjeriPostavke } from './oglasni-kanali.js';
+
 const OSNOVA = 'https://graph.facebook.com';
 const VERZIJA = 'v25.0';
 export const MAX_STROP = 1000;
@@ -18,8 +20,10 @@ const parse = (s) => { try { return s == null ? null : JSON.parse(s); } catch { 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 const danas = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb' }).format(new Date());
 
-export class GreskaKampanje extends Error {}
+export { GreskaKampanje };
 export const oglasiPodeseni = (env) => !!(env.META_ADS_TOKEN && env.META_OGLASNI_RACUN && env.META_STRANICA_OGLASA);
+/** Vodi li ploča taj kanal sama (pristupi su upisani); inače ga vlasnik vodi ručno. */
+export const kanalPodesen = (env, kanal) => (kanal === 'meta' ? oglasiPodeseni(env) : !!ADAPTERI[kanal]?.podeseno(env));
 
 const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
@@ -43,7 +47,7 @@ function provjeriPrijedlog(d) {
   if (d.objava_id && (kanal !== 'meta' || !['instagram', 'facebook'].includes(objavaKanal) || !/^[\w-]{3,60}$/.test(String(d.objava_id)))) throw new GreskaKampanje('Pojačanje objave: kanal meta, objava_kanal instagram ili facebook i ispravan objava_id');
   const p = d.publika && typeof d.publika === 'object' ? d.publika : {};
   const dobOd = Math.max(18, Math.min(65, +p.dob_od || 25)), dobDo = Math.max(dobOd, Math.min(65, +p.dob_do || 45));
-  return {
+  const o = {
     kanal, objava_kanal: objavaKanal, objava_id: d.objava_id ? String(d.objava_id) : null,
     naziv: t('naziv', 80, 3), tekst: t('tekst', 600, 10), naslov: d.naslov ? String(d.naslov).slice(0, 80) : null,
     cilj: d.cilj, usluga: ['igraonica', 'sivanje'].includes(d.usluga) ? d.usluga : 'ostalo', strop, od: d.od, do: d.do,
@@ -52,6 +56,8 @@ function provjeriPrijedlog(d) {
     slika_kljuc: d.slika_kljuc ? String(d.slika_kljuc) : null,
     landing_url: d.landing_url && /^https:\/\/[\w.-]+\/[\w./-]*$/.test(d.landing_url) ? d.landing_url : null,
   };
+  o.postavke = provjeriPostavke(kanal, d, o);
+  return o;
 }
 
 export async function predloziKampanju(env, tenant, d, agent) {
@@ -73,7 +79,8 @@ export async function predloziKampanju(env, tenant, d, agent) {
   await env.DB.prepare(`INSERT INTO kampanje (tenant_id, id, kanal, naziv, cilj, usluga, strop, od, do, publika_json, tekst, naslov, slika_kljuc, utm_campaign, landing_url, razlog, agent, kreirano, azurirano, status, samostalno, odluceno_at, objava_kanal, objava_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(tenant, id, k.kanal, k.naziv, k.cilj, k.usluga, k.strop, k.od, k.do, JSON.stringify(k.publika), k.tekst, k.naslov, k.slika_kljuc, utm, k.landing_url, k.razlog, agent, sada(), sada(), status, samo, samo ? sada() : null, k.objava_kanal, k.objava_id).run();
-  return { id, utm_campaign: utm, status, kanal: k.kanal, napomena: samo ? (k.kanal === 'meta' ? 'Unutar budžeta: ploča je sama odobrila i pokreće je u idućem ciklusu.' : `Unutar budžeta, odobreno. Kanal ${k.kanal} ploča ne pokreće sama: vlasnik je pokreće ručno i upisuje brojke.`) : 'Čeka odobrenje vlasnika.' };
+  if (Object.keys(k.postavke).length) await env.DB.prepare(`UPDATE kampanje SET postavke_json = ? WHERE tenant_id = ? AND id = ?`).bind(JSON.stringify(k.postavke), tenant, id).run();
+  return { id, utm_campaign: utm, status, kanal: k.kanal, napomena: samo ? (kanalPodesen(env, k.kanal) ? 'Unutar budžeta: ploča je sama odobrila i pokreće je u idućem ciklusu.' : `Unutar budžeta, odobreno. Kanal ${k.kanal} ploča ne vodi sama (pristupi nisu upisani): vlasnik je pokreće ručno i upisuje brojke.`) : 'Čeka odobrenje vlasnika.' };
 }
 
 const jedna = async (env, tenant, id) => {
@@ -175,6 +182,14 @@ async function stvoriUMeti(env, tenant, k) {
   return ids;
 }
 
+/** Stvara kampanju na platformi (Meta ili adapter kanala) pauziranu i vraća id-jeve. */
+async function stvoriUKanalu(env, tenant, k) {
+  if (k.kanal === 'meta') return stvoriUMeti(env, tenant, k);
+  const ids = parse(k.meta_json) || {};
+  const spremi = (x) => env.DB.prepare(`UPDATE kampanje SET meta_json = ?, azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(JSON.stringify(x), sada(), tenant, k.id).run();
+  return ADAPTERI[k.kanal].stvori(env, k, ids, spremi);
+}
+
 const stanjeUMeti = async (env, ids, status) => {
   for (const id of [ids.campaign, ids.adset, ids.ad]) if (id) await meta(env, 'POST', id, { status });
 };
@@ -182,8 +197,7 @@ const stanjeUMeti = async (env, ids, status) => {
 export async function pokreniKampanju(env, tenant, id) {
   const k = await jedna(env, tenant, id);
   if (!['odobreno', 'pauzirana', 'greska'].includes(k.status)) throw new GreskaKampanje('Pokreće se samo odobrena ili pauzirana kampanja');
-  if (k.kanal !== 'meta') throw new GreskaKampanje(`Kanal ${k.kanal} ploča ne pokreće sama: pokreni je ručno i označi kao pokrenutu.`);
-  if (!oglasiPodeseni(env)) throw new GreskaKampanje('Oglasni račun nije spojen (docs/UPUTE-V3.md).');
+  if (!kanalPodesen(env, k.kanal)) throw new GreskaKampanje(k.kanal === 'meta' ? 'Oglasni račun nije spojen (docs/UPUTE-V3.md).' : `Kanal ${k.kanal} ploča ne vodi sama (pristupi nisu upisani): pokreni je ručno i označi kao pokrenutu.`);
   if (k.status === 'greska' && !k.odluceno_at) throw new GreskaKampanje('Kampanja nije odobrena');
   if (k.do < danas()) throw new GreskaKampanje('Datum završetka je prošao');
   if (k.potroseno >= k.strop) throw new GreskaKampanje('Strop je potrošen');
@@ -196,8 +210,8 @@ export async function pokreniKampanju(env, tenant, id) {
     .bind(sada(), tenant, id, new Date(Date.now() - 5 * 60000).toISOString()).run();
   if (!zakljucano.meta.changes) throw new GreskaKampanje('Pokretanje je već u tijeku; pričekaj minutu.');
   try {
-    const ids = await stvoriUMeti(env, tenant, await jedna(env, tenant, id));
-    await stanjeUMeti(env, ids, 'ACTIVE');
+    const ids = await stvoriUKanalu(env, tenant, await jedna(env, tenant, id));
+    if (k.kanal === 'meta') await stanjeUMeti(env, ids, 'ACTIVE'); else await ADAPTERI[k.kanal].postavi(env, ids, true);
     await env.DB.prepare(`UPDATE kampanje SET status = 'aktivna', greska = NULL, azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(sada(), tenant, id).run();
   } catch (e) {
     await env.DB.prepare(`UPDATE kampanje SET status = 'greska', greska = ?, azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(String(e.message || e).slice(0, 400), sada(), tenant, id).run();
@@ -212,25 +226,34 @@ export async function pauzirajKampanju(env, tenant, id, status = 'pauzirana') {
   const k = await jedna(env, tenant, id);
   if (!['aktivna', 'pauzirana'].includes(k.status)) throw new GreskaKampanje('Kampanja nije aktivna');
   const ids = parse(k.meta_json) || {};
-  if (ids.campaign) await stanjeUMeti(env, { campaign: ids.campaign }, 'PAUSED');
+  if (ids.campaign && k.kanal === 'meta') await stanjeUMeti(env, { campaign: ids.campaign }, 'PAUSED');
+  else if (ids.campaign && ADAPTERI[k.kanal]?.podeseno(env)) await ADAPTERI[k.kanal].postavi(env, ids, false);
   await env.DB.prepare(`UPDATE kampanje SET status = ?, azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(status, sada(), tenant, id).run();
   return { ok: true };
 }
 
-/** Potrošnja i rezultati iz Mete; pauzira kad je strop dosegnut ili je prošao datum. */
+/** Potrošnja i rezultati s platformi (Meta i povezani kanali); pauzira kad je strop dosegnut ili je prošao datum. */
+async function citajMetu(env, ids) {
+  const d = await meta(env, 'GET', `${ids.campaign}/insights?fields=spend,impressions,clicks,actions&date_preset=maximum`);
+  const r = d.data?.[0] || {};
+  return { potroseno: +r.spend || 0, prikazi: +r.impressions || 0, klikovi: +r.clicks || 0, poruke: +(r.actions || []).find((a) => /messaging_conversation_started/.test(a.action_type))?.value || 0 };
+}
+
 export async function osvjeziKampanje(env, tenant) {
-  if (!oglasiPodeseni(env)) return 0;
-  const aktivne = await all(env, `SELECT * FROM kampanje WHERE tenant_id = ? AND kanal = 'meta' AND status IN ('aktivna', 'pauzirana') LIMIT 8`, tenant);
+  const kanali = KANALI.filter((x) => kanalPodesen(env, x));
+  if (!kanali.length) return 0;
+  const aktivne = await all(env, `SELECT * FROM kampanje WHERE tenant_id = ? AND kanal IN (${kanali.map(() => '?').join(', ')}) AND status IN ('aktivna', 'pauzirana') ORDER BY azurirano LIMIT 8`, tenant, ...kanali);
   for (const k of aktivne) {
     const ids = parse(k.meta_json) || {};
     if (!ids.campaign) continue;
     try {
-      const d = await meta(env, 'GET', `${ids.campaign}/insights?fields=spend,impressions,clicks,actions&date_preset=maximum`);
-      const r = d.data?.[0] || {};
-      const poruke = +(r.actions || []).find((a) => /messaging_conversation_started/.test(a.action_type))?.value || 0;
+      const r = k.kanal === 'meta' ? await citajMetu(env, ids) : await ADAPTERI[k.kanal].rezultati(env, k, ids);
+      if (!r) continue;
       await env.DB.prepare(`UPDATE kampanje SET potroseno = ?, prikazi = ?, klikovi = ?, poruke = ?, azurirano = ? WHERE tenant_id = ? AND id = ?`)
-        .bind(+r.spend || 0, +r.impressions || 0, +r.clicks || 0, poruke, sada(), tenant, k.id).run();
-      if (k.status === 'aktivna' && ((+r.spend || 0) >= k.strop * 0.98 || k.do < danas())) await pauzirajKampanju(env, tenant, k.id, 'zavrsena');
+        .bind(Math.round(r.potroseno * 100) / 100, r.prikazi, r.klikovi, r.poruke, sada(), tenant, k.id).run();
+      // Platforma sama zaustavlja na stropu (Meta, ChatGPT, Pinterest); Google ima samo dnevni budžet pa se pauzira ranije.
+      const prag = k.kanal === 'meta' || ADAPTERI[k.kanal]?.tvrdiStrop ? 0.98 : 0.85;
+      if (k.status === 'aktivna' && (r.potroseno >= k.strop * prag || k.do < danas())) await pauzirajKampanju(env, tenant, k.id, 'zavrsena');
       else if (k.status === 'pauzirana' && k.do < danas()) await env.DB.prepare(`UPDATE kampanje SET status = 'zavrsena' WHERE tenant_id = ? AND id = ?`).bind(tenant, k.id).run();
     } catch (e) {
       console.error('Kampanja', k.id, String(e.message || e));
@@ -241,9 +264,10 @@ export async function osvjeziKampanje(env, tenant) {
 
 export const pregledKampanja = async (env, tenant) => ({
   podeseno: oglasiPodeseni(env),
+  povezani: KANALI.filter((x) => kanalPodesen(env, x)),
   budzet: await budzetPregled(env, tenant),
   kampanje: (await all(env, `SELECT * FROM kampanje WHERE tenant_id = ? ORDER BY status = 'ceka' DESC, kreirano DESC LIMIT 60`, tenant))
-    .map(({ tenant_id, meta_json, publika_json, odlucio_user_id, pokretanje_od, ...k }) => ({ ...k, publika: parse(publika_json) })),
+    .map(({ tenant_id, meta_json, publika_json, postavke_json, odlucio_user_id, pokretanje_od, ...k }) => ({ ...k, publika: parse(publika_json), postavke: parse(postavke_json) })),
 });
 
 /** Javi Meti plaćene leadove s klikom na oglas (Conversions API). Samo click id, bez osobnih podataka. */
@@ -317,7 +341,7 @@ export async function budzetPregled(env, tenant) {
     return { kanal, kampanja: a.kampanja || 0, potroseno, klikovi: a.klikovi || 0, poruke: a.poruke || 0, upiti: l.upiti || 0, placeno: l.placeno_n || 0, prihod,
       po_upitu: l.upiti && potroseno ? Math.round(potroseno / l.upiti * 100) / 100 : null, prihod_po_eur: potroseno ? Math.round(prihod / potroseno * 100) / 100 : null };
   }).filter((x) => x.kampanja || x.upiti);
-  return { ...b, mjesec, obvezano: vec, preostalo: Math.max(0, Math.round((b.mjesecno - vec) * 100) / 100), potroseno: Math.round(potr.n * 100) / 100, kanali, kanali_moguci: KANALI, automatski_kanali: ['meta'] };
+  return { ...b, mjesec, obvezano: vec, preostalo: Math.max(0, Math.round((b.mjesecno - vec) * 100) / 100), potroseno: Math.round(potr.n * 100) / 100, kanali, kanali_moguci: KANALI, automatski_kanali: KANALI.filter((x) => kanalPodesen(env, x)), podrzani_kanali: ['meta', ...Object.keys(ADAPTERI)] };
 }
 
 const jednaOd = (env, tenant, id) => jedna(env, tenant, id);
@@ -336,7 +360,7 @@ export async function zatraziPromjenu(env, tenant, id, radnja, razlog) {
 }
 
 async function izvrsiZahtjev(env, tenant, k) {
-  const meta_ = k.kanal === 'meta';
+  const meta_ = kanalPodesen(env, k.kanal);
   const postavi = (status) => env.DB.prepare(`UPDATE kampanje SET status = ?, azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(status, sada(), tenant, k.id).run();
   if (k.zahtjev === 'pauziraj') await (meta_ ? pauzirajKampanju(env, tenant, k.id, 'pauzirana') : postavi('pauzirana'));
   else if (k.zahtjev === 'zavrsi') await (meta_ ? pauzirajKampanju(env, tenant, k.id, 'zavrsena') : postavi('zavrsena'));
@@ -355,7 +379,7 @@ export async function odluciZahtjev(env, tenant, id, prihvati) {
 /** Brojke za kanale koje ploča ne čita sama (Google, Pinterest…). Vlasnik ih upisuje; status samo naprijed. */
 export async function rucniRezultati(env, tenant, id, b) {
   const k = await jedna(env, tenant, id);
-  if (k.kanal === 'meta') throw new GreskaKampanje('Meta brojke ploča čita sama.');
+  if (kanalPodesen(env, k.kanal)) throw new GreskaKampanje(`Brojke za kanal ${k.kanal} ploča čita sama.`);
   const n = (v, ime) => { const x = Number(String(v ?? 0).replace(',', '.')); if (!Number.isFinite(x) || x < 0 || x > 1e8) throw new GreskaKampanje(`${ime}: broj ≥ 0`); return x; };
   const status = b.status == null || b.status === '' ? k.status : String(b.status);
   if (!['odobreno', 'aktivna', 'pauzirana', 'zavrsena'].includes(status) || ['ceka', 'vraceno', 'odbijeno'].includes(k.status)) throw new GreskaKampanje('Status se mijenja samo odobrenoj kampanji: aktivna, pauzirana ili zavrsena');
@@ -371,7 +395,7 @@ export async function zaustaviSve(env, tenant) {
   await env.DB.prepare(`UPDATE oglasni_budzet SET samostalno = 0, azurirano = ? WHERE tenant_id = ?`).bind(sada(), tenant).run();
   let pauzirano = 0, povuceno = 0;
   for (const k of await all(env, `SELECT id, kanal FROM kampanje WHERE tenant_id = ? AND status = 'aktivna'`, tenant)) {
-    try { if (k.kanal === 'meta' && oglasiPodeseni(env)) await pauzirajKampanju(env, tenant, k.id, 'pauzirana'); else await env.DB.prepare(`UPDATE kampanje SET status = 'pauzirana', azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(sada(), tenant, k.id).run(); pauzirano++; }
+    try { if (kanalPodesen(env, k.kanal)) await pauzirajKampanju(env, tenant, k.id, 'pauzirana'); else await env.DB.prepare(`UPDATE kampanje SET status = 'pauzirana', azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(sada(), tenant, k.id).run(); pauzirano++; }
     catch (e) { console.error('Zaustavljanje', k.id, String(e.message || e)); }
   }
   const p = await env.DB.prepare(`UPDATE kampanje SET status = 'vraceno', komentar = 'Oglasi su zaustavljeni prije pokretanja.', azurirano = ? WHERE tenant_id = ? AND status = 'odobreno' AND samostalno = 1`).bind(sada(), tenant).run();
@@ -388,7 +412,7 @@ export async function vodiKampanje(env, tenant) {
   const rezultat = { pokrenuto: 0, izvedeno: 0, pauzirano_zbog_budzeta: 0 };
   if (b.mjesecno > 0 && potr.n >= b.mjesecno) {
     for (const k of await all(env, `SELECT id, kanal FROM kampanje WHERE tenant_id = ? AND status = 'aktivna'`, tenant)) {
-      try { if (k.kanal === 'meta' && oglasiPodeseni(env)) await pauzirajKampanju(env, tenant, k.id, 'pauzirana'); else await env.DB.prepare(`UPDATE kampanje SET status = 'pauzirana', azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(sada(), tenant, k.id).run(); rezultat.pauzirano_zbog_budzeta++; }
+      try { if (kanalPodesen(env, k.kanal)) await pauzirajKampanju(env, tenant, k.id, 'pauzirana'); else await env.DB.prepare(`UPDATE kampanje SET status = 'pauzirana', azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(sada(), tenant, k.id).run(); rezultat.pauzirano_zbog_budzeta++; }
       catch (e) { console.error('Budžet', k.id, String(e.message || e)); }
     }
     return rezultat;
@@ -398,8 +422,9 @@ export async function vodiKampanje(env, tenant) {
     try { await izvrsiZahtjev(env, tenant, k); rezultat.izvedeno++; }
     catch (e) { await env.DB.prepare(`UPDATE kampanje SET greska = ?, zahtjev = NULL WHERE tenant_id = ? AND id = ?`).bind(String(e.message || e).slice(0, 300), tenant, k.id).run(); }
   }
-  if (!oglasiPodeseni(env)) return rezultat;
-  for (const k of await all(env, `SELECT * FROM kampanje WHERE tenant_id = ? AND status = 'odobreno' AND samostalno = 1 AND kanal = 'meta' ORDER BY kreirano LIMIT 2`, tenant)) {
+  const vodeni = KANALI.filter((x) => kanalPodesen(env, x));
+  if (!vodeni.length) return rezultat;
+  for (const k of await all(env, `SELECT * FROM kampanje WHERE tenant_id = ? AND status = 'odobreno' AND samostalno = 1 AND kanal IN (${vodeni.map(() => '?').join(', ')}) ORDER BY kreirano LIMIT 1`, tenant, ...vodeni)) {
     const vec = await obvezano(env, tenant, k.od.slice(0, 7));
     if (b.mjesecno <= 0 || vec > b.mjesecno + 0.001) {
       await env.DB.prepare(`UPDATE kampanje SET status = 'vraceno', komentar = 'Budžet je u međuvremenu smanjen; kampanja ga prelazi.', azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(sada(), tenant, k.id).run();

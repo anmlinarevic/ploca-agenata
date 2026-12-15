@@ -67,6 +67,14 @@
   var STATUS = { ceka: ['Čeka odobrenje', 'kriticno'], odobreno: ['Odobreno', 'uskoro'], vraceno: ['Vraćeno', 'uskoro'], odbijeno: ['Odbijeno', 'nepoznato'], aktivna: ['Aktivna', 'ok'], pauzirana: ['Pauzirana', 'uskoro'], zavrsena: ['Završena', 'nepoznato'], greska: ['Greška', 'kriticno'] };
   var D = null;
 
+  var NAZIV_K = { meta: 'Meta', google: 'Google', chatgpt: 'ChatGPT oglasi', pinterest: 'Pinterest' };
+  function kanaliTekst() {
+    var vodim = D.povezani || [], ostali = ['meta', 'google', 'chatgpt', 'pinterest'].filter(function (x) { return vodim.indexOf(x) < 0; });
+    return (vodim.length ? 'Ploča sama vodi: <b>' + vodim.map(function (x) { return NAZIV_K[x]; }).join(', ') + '</b> (stvara kampanje, uključuje ih, čita brojke i zaustavlja na stropu). ' : 'Ploča još ne vodi nijedan kanal sama. ') +
+      (ostali.length ? 'Pristupi još nisu upisani za: ' + ostali.map(function (x) { return NAZIV_K[x]; }).join(', ') + ' (vidi Konekcije); tamo agent napiše kampanju, a ti je postaviš na platformi i ovdje upišeš brojke. ' : '') +
+      'Ostali kanali (npr. TikTok) uvijek su ručni.';
+  }
+
   /* ---- Budžet: jedini iznos koji određuje vlasnik ---- */
   function crtajBudzet() {
     var b = D.budzet, ima = b.mjesecno > 0, mjesec = MJESECI[+b.mjesec.slice(5, 7) - 1] + ' ' + b.mjesec.slice(0, 4) + '.';
@@ -77,7 +85,7 @@
       '<label class="potvrda"><input type="checkbox" id="b-samo"' + (b.samostalno ? ' checked' : '') + '> Agent smije sam pokretati kampanje unutar budžeta (bez mog klika)</label>' +
       '<div class="kontrole"><button class="btn glavni" type="button" id="b-spremi">Spremi</button><button class="btn opasno" type="button" id="b-stop">Zaustavi sve oglase</button></div></div>' +
       (ima ? '<div class="kap"><i style="width:' + posto + '%"></i></div><p class="sitno" style="margin:0">' + esc(mjesec) + ': raspoređeno <b>' + eur(b.obvezano) + '</b> od ' + eur(b.mjesecno) + ' · potrošeno ' + eur(b.potroseno) + ' · ostaje za nove kampanje <b>' + eur(b.preostalo) + '</b></p>' : '<p class="sitno" style="margin:0">Dok budžet nije upisan, agent ne predlaže kampanje.</p>') +
-      '<p class="sitno" style="margin:0">Sama se pokreće samo Meta' + (D.podeseno ? '' : ' (oglasni račun još nije spojen, vidi Konekcije)') + '. Za ostale kanale agent napiše kampanju, a ti je pokreneš na toj platformi i ovdje upišeš brojke; bez njih ne može znati što radi.</p>';
+      '<p class="sitno" style="margin:0">' + kanaliTekst() + '</p>';
   }
 
   /* ---- Učinak po kanalu ---- */
@@ -93,7 +101,7 @@
 
   /* ---- Kampanje ---- */
   function kartica(k) {
-    var s = STATUS[k.status] || [k.status, ''], p = k.publika || {}, gumbi = '', rucno = k.kanal !== 'meta';
+    var s = STATUS[k.status] || [k.status, ''], p = k.publika || {}, gumbi = '', rucno = (D.povezani || []).indexOf(k.kanal) < 0;
     if (k.status === 'odobreno') s = [rucno ? 'Odobreno, pokreni ručno' : (k.samostalno ? 'Odobreno, ploča pokreće' : 'Odobreno, pokreni'), 'uskoro'];
     var g = function (radnja, t, gl) { return '<button class="btn' + (gl ? ' glavni' : '') + '" type="button" data-radnja="' + radnja + '" data-id="' + k.id + '">' + t + '</button>'; };
     if (k.status === 'ceka' || k.status === 'vraceno') gumbi = g('odobri', 'Odobri strop', true) + g('vrati', 'Vrati s komentarom') + g('odbij', 'Odbij');
@@ -106,7 +114,7 @@
       '<div class="kontrole"><button class="btn glavni" type="button" data-radnja="rucno" data-status="aktivna" data-id="' + k.id + '">Spremi kao aktivnu</button><button class="btn" type="button" data-radnja="rucno" data-status="pauzirana" data-id="' + k.id + '">Pauzirana</button><button class="btn" type="button" data-radnja="rucno" data-status="zavrsena" data-id="' + k.id + '">Završena</button></div></div></details>' : '';
     return '<article class="kartica okvir"><div class="red"><h2>' + esc(k.naziv) + '</h2><span><span class="chip ' + s[1] + '">' + s[0] + '</span> <span class="chip">' + esc(KANAL[k.kanal] || k.kanal) + '</span>' + (k.objava_id ? ' <span class="chip">pojačana objava</span>' : '') + '</span></div>' +
       '<p class="sitno">' + dmg(k.od) + ' – ' + dmg(k.do) + ' · ' + (k.cilj === 'poruke' ? 'poruke' : 'posjet stranici') + ' · ' + (p.cijela_hrvatska ? 'cijela Hrvatska' : (p.radijus_km || 25) + ' km od Dugog Sela') + ' · ' + (p.dob_od || 25) + '–' + (p.dob_do || 45) + ' god.</p>' +
-      (k.naslov ? '<p><b>' + esc(k.naslov) + '</b></p>' : '') + '<p style="white-space:pre-wrap">' + esc(k.tekst) + '</p>' +
+      (k.naslov ? '<p><b>' + esc(k.naslov) + '</b></p>' : '') + (k.postavke && k.postavke.kljucne_rijeci ? '<p class="sitno">Ključne riječi: ' + k.postavke.kljucne_rijeci.map(esc).join(', ') + (k.postavke.negativne && k.postavke.negativne.length ? ' · isključeno: ' + k.postavke.negativne.map(esc).join(', ') : '') + '</p>' : '') + (k.postavke && k.postavke.kontekst ? '<p class="sitno">Pokazuje se uz razgovore o: ' + k.postavke.kontekst.map(esc).join('; ') + '</p>' : '') + '<p style="white-space:pre-wrap">' + esc(k.tekst) + '</p>' +
       '<p class="sitno">Zašto: ' + esc(k.razlog || '') + '</p>' +
       (k.landing_url ? '<p class="sitno">Stranica: <a href="' + esc(k.landing_url) + '" target="_blank" rel="noopener">' + esc(k.landing_url) + '</a>' + (k.smjestaj ? ' (' + esc(k.smjestaj) + ': ' + esc(k.smjestaj_razlog || '') + ')' : '') + (k.pr_broj ? ' · PR ' + k.pr_broj : '') + '</p>' : '') +
       (k.komentar ? '<p class="sitno">Komentar: ' + esc(k.komentar) + '</p>' : '') + (k.greska ? '<p class="poruka greska">' + esc(k.greska) + '</p>' : '') +

@@ -246,6 +246,96 @@ npx wrangler secret put META_DSA --config apps/dashboard/wrangler.jsonc
 4. **Počni s malim budžetom** (npr. 30 € mjesečno) i neka agent prvi mjesec vodi uz tvoj klik (samostalni način isključen). Nakon **Pokreni** otvori Ads Manager i provjeri proračun,
    datume, publiku i tekst. Tek tada vjeruj većim iznosima. Postavi i limit potrošnje na samom oglasnom računu.
 
+### B4a. Google Ads, ChatGPT oglasi i Pinterest (neobavezno, svaki kanal zasebno)
+
+Kanal koji ovdje ne spojiš ostaje ručan: agent napiše kampanju, ti je postaviš na platformi i upišeš brojke. Kad kanal spojiš,
+ploča za njega sama stvara kampanju (uvijek pauziranu), uključuje je, čita potrošnju i rezultate i zaustavlja je na stropu.
+Račun na svakoj platformi mora biti u **eurima**; u drugoj valuti ploča odbija stvarati kampanje.
+Tajne upisuješ ti, u svom terminalu; ja ih ne vidim. Nakon svake naredbe unesi vrijednost kad je zatraži.
+
+**Google Ads** (pretraga; najbolji prvi kanal za bannere, jer ljudi sami traže „banner s imenom”)
+
+1. Google Ads račun s tvojom karticom (adwords.google.com). Zapiši 10-znamenkasti broj računa (**Customer ID**).
+2. U Google Cloud Consoleu (isti projekt kao za Search Console ili novi): uključi **Google Ads API**. Na stranici *Google Ads API → Overview*
+   zatraži pristup. Za naše potrebe dovoljan je **Explorer** (2.880 radnji dnevno); Basic se odobrava automatski nakon provjere brenda.
+   Developer token više nije potreban.
+3. *APIs & Services → OAuth consent screen*: postavi **In production** (u „Testing” načinu token istječe za 7 dana). *Credentials → Create
+   credentials → OAuth client ID → Desktop app* daje **Client ID** i **Client secret**.
+4. Refresh token: otvori OAuth 2.0 Playground (developers.google.com/oauthplayground), u postavkama (zupčanik) uključi „Use your own OAuth
+   credentials” i upiši Client ID i secret (u klijentu dodaj redirect `https://developers.google.com/oauthplayground`). Za scope upiši
+   `https://www.googleapis.com/auth/adwords`, prijavi se Google računom koji ima pristup Ads računu, pa „Exchange authorization code for tokens”.
+   Kopiraj **Refresh token**.
+5. Upiši tajne:
+
+```powershell
+npx wrangler secret put GOOGLE_ADS_CLIENT_ID --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put GOOGLE_ADS_CLIENT_SECRET --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put GOOGLE_ADS_REFRESH_TOKEN --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put GOOGLE_ADS_CUSTOMER_ID --config apps/dashboard/wrangler.jsonc
+```
+
+Ako je tvoj račun podređen voditeljskom (manager) računu, dodaj i `GOOGLE_ADS_LOGIN_CUSTOMER_ID` s brojem voditeljskog računa.
+Google nema ukupni strop za kampanje u pretrazi: ploča postavi dnevni proračun (strop podijeljen brojem dana) i pauzira kampanju kad
+potrošnja dosegne 85 % stropa. Za svaki slučaj postavi i mjesečni limit potrošnje na samom Google računu.
+
+**ChatGPT oglasi**
+
+1. Račun u ChatGPT Ads Manageru (beta; odobrenje i dostupnost ovise o državi i pravnoj osobi, provjeri na ads.openai.com). Račun u eurima.
+2. U Ads Manageru: *Settings → API key*. Ključ vrijedi za taj jedan oglasni račun. Ključ iz OpenAI platforme za razvojne programere ne radi.
+3. Upiši tajnu:
+
+```powershell
+npx wrangler secret put OPENAI_ADS_API_KEY --config apps/dashboard/wrangler.jsonc
+```
+
+Kampanja ima ukupni strop u samoj platformi (lifetime spend limit), pa ne može potrošiti više od stropa. U Europi se oglasi ciljaju
+na razini države i ne personaliziraju; zato agent tamo ne šalje lokalne kampanje za igraonicu.
+
+**Pinterest**
+
+1. Pinterest poslovni račun i oglasni račun u eurima (pinterest.com/business). Zapiši **ID oglasnog računa**.
+2. Napravi ploču (board) za oglasne pinove, npr. „Piccolini oglasi”, i zapiši njezin ID.
+3. Na developers.pinterest.com napravi aplikaciju i zatraži pristup za oglase (**Standard**; Trial često ne dopušta pisanje). Dozvole:
+   `ads:read`, `ads:write`, `pins:read`, `pins:write`, `boards:read`, `user_accounts:read`. Autoriziraj aplikaciju svojim računom da dobiješ
+   refresh token. Ploča pristupni token obnavlja sama.
+4. Upiši tajne:
+
+```powershell
+npx wrangler secret put PINTEREST_APP_ID --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put PINTEREST_APP_SECRET --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put PINTEREST_REFRESH_TOKEN --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put PINTEREST_AD_ACCOUNT_ID --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put PINTEREST_BOARD_ID --config apps/dashboard/wrangler.jsonc
+```
+
+**Prva kampanja na svakom kanalu** neka bude mala (npr. 10 €) i uz tvoj klik (samostalni način isključen). Nakon **Pokreni** otvori samu
+platformu i provjeri proračun, datume, publiku, tekst i stranicu na koju oglas vodi. Konekcije u ploči pokazuju koji su kanali spojeni.
+Integracije su pisane prema službenoj dokumentaciji, ali ih ovdje nitko nije mogao isprobati na pravom računu: ako platforma odbije neko
+polje, poruka stoji uz kampanju (status „Greška”) i ponovno pokretanje nastavlja gdje je stalo, bez duplikata.
+
+**TikTok oglasi** nisu spojeni: TikTokov Marketing API traži zasebnu prijavu aplikacije i odobrenje, a oglasi traže video. Ostaju ručni.
+
 ### B5. Google Analytics 4
 
 1. U istom Google Cloud projektu kao za Search Console (`GSC-SPAJANJE.md`): **APIs & Services** → **Library** →

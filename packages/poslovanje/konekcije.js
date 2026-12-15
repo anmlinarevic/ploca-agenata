@@ -1,4 +1,5 @@
 /* Stanje spajanja: što je podešeno (bez vrijednosti tajni), kada je zadnji put radilo i zadnja greška. */
+import { ADAPTERI } from './oglasni-kanali.js';
 const one = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).first();
 const parse = (s) => { try { return JSON.parse(s); } catch { return {}; } };
 
@@ -27,6 +28,9 @@ export async function konekcije(env, tenant) {
       k('slanje', 'Odgovor na poruke s mreža', env.META_TOKEN, 'Potrebna je i dozvola pages_messaging / instagram_manage_messages.'),
       k('whatsapp', 'WhatsApp', env.WHATSAPP_TOKEN, 'WhatsApp Business Platform.'),
       k('oglasi', 'Meta oglasi', env.META_ADS_TOKEN && env.META_OGLASNI_RACUN && env.META_STRANICA_OGLASA, 'Ploča stvara kampanje pauzirane.'),
+      k('google-oglasi', 'Google Ads', ADAPTERI.google.podeseno(env), 'Ploča stvara kampanje pauzirane, s dnevnim budžetom; strop čuva pauzom.'),
+      k('chatgpt-oglasi', 'ChatGPT oglasi', ADAPTERI.chatgpt.podeseno(env), 'Ploča stvara kampanje pauzirane, s ukupnim stropom.'),
+      k('pinterest-oglasi', 'Pinterest oglasi', ADAPTERI.pinterest.podeseno(env), 'Ploča stvara kampanje pauzirane, s ukupnim stropom.'),
       k('pixel', 'Meta konverzije (CAPI)', env.META_PIXEL_ID && env.META_ADS_TOKEN, 'Javlja plaćene narudžbe s klikom na oglas.'),
       k('github', 'GitHub (izmjene stranice)', env.GITHUB_TOKEN, 'Pull requestove spaja samo vlasnik.'),
       k('gsc', 'Google Search Console', env.GSC_KLJUC, 'Samo čitanje.', { zadnje: webGsc?.kad, greska: webGsc?.greska }),

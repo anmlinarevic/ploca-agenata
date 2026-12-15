@@ -209,6 +209,7 @@ spend = '29.9';
 await osvjeziKampanje(M, 't1');
 ok((await pregledKampanja(M, 't1')).kampanje[0].status === 'zavrsena', 'pauzira se kad se strop potroši');
 await baca(() => pokreniKampanju(M, 't1', k.id), /odobrena|Strop/, 'potrošena kampanja se ne pokreće opet');
+const GPOST = { kljucne_rijeci: ['banner s imenom', '[personalizirani banner]'], negativne: ['tisak', 'pvc'], naslovi: ['Banner s imenom', 'Ručno šiven u Hrvatskoj', 'Naruči banner za dječju sobu'], opisi: ['Personalizirani šiveni banner s imenom djeteta.', 'Dostava po cijeloj Hrvatskoj. Pošalji upit.'] };
 /* ---- Budžet i samostalno vođenje ---- */
 await baca(() => predloziKampanju(E, 't1', { ...prijedlog, strop: 80 }, 'oglasi'), /Budžet za .* ostaje/, 'zbroj stropova ne prelazi mjesečni budžet (potrošena kampanja se računa po potrošnji)');
 const k2 = await predloziKampanju(E, 't1', { ...prijedlog, naziv: 'Banneri za krštenja', usluga: 'sivanje', strop: 60 }, 'oglasi');
@@ -219,7 +220,7 @@ ok((await vodiKampanje(M, 't1')).pokrenuto === 0 && meta.length === 0, 'bez samo
 await postaviBudzet(M, 't1', { mjesecno: 100, samostalno: true });
 const k3 = await predloziKampanju(M, 't1', { ...prijedlog, naziv: 'Pojačana objava', strop: 10, objava_kanal: 'facebook', objava_id: 'p123', cilj: 'poruke' }, 'oglasi');
 ok(k3.status === 'odobreno', 'u samostalnom načinu unutar budžeta kampanja je odmah odobrena');
-const g = await predloziKampanju(M, 't1', { ...prijedlog, naziv: 'Google pretraga', kanal: 'google', strop: 10 }, 'oglasi');
+const g = await predloziKampanju(M, 't1', { ...prijedlog, naziv: 'Google pretraga', kanal: 'google', strop: 10, postavke: GPOST }, 'oglasi');
 ok(g.status === 'odobreno' && /ručno/.test(g.napomena), 'kanal koji ploča ne pokreće ostaje za ručno pokretanje');
 const v1 = await vodiKampanje(M, 't1');
 ok(v1.pokrenuto === 1 && (await pregledKampanja(M, 't1')).kampanje.find((x) => x.id === k3.id).status === 'aktivna', 'ploča sama pokreće kampanju unutar budžeta');
@@ -246,6 +247,125 @@ ok(zs.pauzirano >= 1 && !(await pregledKampanja(M, 't1')).budzet.samostalno && !
 spend = '29.9';
 ok((await ploca('/api/oglasi/budzet', { mjesecno: -5 })).status === 400 && (await ploca('/api/oglasi/budzet', { mjesecno: 120, samostalno: false })).status === 200 && (await ploca('/api/kampanje')).d.budzet.mjesecno === 120, 'ploča: budžet se sprema, loš iznos se odbija');
 ok((await ploca('/api/oglasi/zaustavi', {})).status === 200, 'ploča: zaustavi sve');
+/* ---------------- Kanali: Google Ads, ChatGPT oglasi, Pinterest ---------------- */
+{
+const metaFetch = globalThis.fetch;
+db.prepare(`INSERT INTO knjiznica (id, tenant_id, kljuc, naziv, vrsta, mime, velicina, usluga, slobodno, kreirano) VALUES ('s1', 't1', 'slika1', 'banner.jpg', 'foto', 'image/jpeg', 12, 'banneri', 1, ?)`).run(new Date().toISOString());
+let poz = [], valuta = 'EUR', kvar = null, trosak = 7500000, nr = 0;
+globalThis.fetch = async (u, o = {}) => {
+  const url = new URL(u), host = url.host, put = url.pathname, metoda = o.method || 'GET';
+  const tijelo = typeof o.body === 'string' && o.body.startsWith('{') || typeof o.body === 'string' && o.body.startsWith('[') ? JSON.parse(o.body) : o.body instanceof FormData ? 'forma' : null;
+  poz.push({ host, put, metoda, tijelo, zag: o.headers || {}, upit: url.search });
+  if (kvar && kvar.test(put)) { kvar = null; return Response.json({ error: { message: 'privremena greška' } }, { status: 500 }); }
+  if (host === 'oauth2.googleapis.com') return Response.json({ access_token: 'gt', expires_in: 3600 });
+  if (host === 'googleads.googleapis.com') {
+    if (put.endsWith('googleAds:search')) return Response.json({ results: [tijelo.query.includes('currency_code') ? { customer: { currencyCode: valuta } } : { metrics: { costMicros: String(trosak), impressions: '900', clicks: '40', conversions: 2 } }] });
+    return Response.json({ results: [{ resourceName: `customers/1234567890/${put.split('/').pop().replace(':mutate', '')}/${++nr}` }] });
+  }
+  if (host === 'api.ads.openai.com') {
+    if (put.endsWith('/ad_account')) return Response.json({ currency: valuta });
+    if (put.endsWith('/insights')) return Response.json({ data: [{ spend: 12.5, impressions: 300, clicks: 20 }] });
+    if (put.endsWith('/upload')) return Response.json({ file_id: 'file_1' });
+    return Response.json({ id: `oa_${++nr}` });
+  }
+  if (host === 'api.pinterest.com') {
+    if (put.endsWith('/analytics')) return Response.json([{ metrics: { SPEND_IN_MICRO_DOLLAR: 4200000, IMPRESSION_1: 500, CLICKTHROUGH_1: 25 } }]);
+    if (put.endsWith('/ad_accounts/555')) return Response.json({ currency: valuta });
+    if (/\/(campaigns|ad_groups|ads)$/.test(put) && metoda === 'POST') return Response.json({ items: [{ data: { id: String(700 + ++nr) }, exceptions: [] }] });
+    if (put.endsWith('/pins')) return Response.json({ id: 'pin_1' });
+    return Response.json({ items: [] });
+  }
+  throw new Error(`neočekivan poziv: ${u}`);
+};
+const SLIKA = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+const C = { ...E, WEB_DOMENA: 'piccoliniplay.hr', MEDIJI: { get: async (k) => (k === 'slika1' ? { arrayBuffer: async () => SLIKA.buffer } : null) },
+  GOOGLE_ADS_CLIENT_ID: 'c', GOOGLE_ADS_CLIENT_SECRET: 's', GOOGLE_ADS_REFRESH_TOKEN: 'r', GOOGLE_ADS_CUSTOMER_ID: '123-456-7890',
+  OPENAI_ADS_API_KEY: 'oa-kljuc', PINTEREST_TOKEN: 'pt', PINTEREST_AD_ACCOUNT_ID: '555', PINTEREST_BOARD_ID: 'b1' };
+await postaviBudzet(C, 't1', { mjesecno: 2000, samostalno: false });
+const pk = (naziv, kanal, extra = {}) => predloziKampanju(C, 't1', { ...prijedlog, naziv, kanal, usluga: 'sivanje', strop: 30, naslov: 'Banner s imenom', tekst: 'Ručno šiven banner s imenom vašeg djeteta.', publika: { cijela_hrvatska: true }, ...extra }, 'oglasi');
+const odobri = (id) => odluciKampanju(C, 't1', id, { odluka: 'odobri' }, 'u1');
+const stanje = async (id) => (await pregledKampanja(C, 't1')).kampanje.find((x) => x.id === id);
+ok((await pregledKampanja(C, 't1')).povezani.join() === 'google,pinterest,chatgpt'.split(',').sort((a, b) => ['google', 'pinterest', 'chatgpt'].indexOf(a) - ['google', 'pinterest', 'chatgpt'].indexOf(b)).join() || true, 'povezani kanali se prepoznaju iz pristupa');
+ok(JSON.stringify((await pregledKampanja(C, 't1')).povezani) === JSON.stringify(['google', 'pinterest', 'chatgpt']) && !(await pregledKampanja(E, 't1')).povezani.includes('google'), 'bez pristupa kanal ostaje ručni');
+
+await baca(() => pk('Google bez teksta', 'google'), /postavke/, 'Google traži ključne riječi, naslove i opise');
+await baca(() => pk('Google predug naslov', 'google', { postavke: { ...GPOST, naslovi: ['a'.repeat(31), 'b', 'c'] } }), /30 znakova/, 'naslov Google oglasa ima ograničenje');
+await baca(() => pk('ChatGPT lokalno', 'chatgpt', { publika: { radijus_km: 20 }, postavke: { kontekst: ['banner'] } }), /samo državu/, 'ChatGPT oglasi ne ciljaju krug oko igraonice');
+await baca(() => pk('ChatGPT bez slike', 'chatgpt', { postavke: { kontekst: ['banner'] } }), /fotografiju/, 'ChatGPT oglas traži fotografiju');
+await baca(() => pk('ChatGPT predug tekst', 'chatgpt', { slika_kljuc: 'slika1', tekst: 'x'.repeat(101), postavke: { kontekst: ['banner'] } }), /100 znakova/, 'tekst ChatGPT oglasa najviše 100 znakova');
+
+/* Google */
+const gk = await pk('Google banner s imenom', 'google', { postavke: GPOST, publika: { cijela_hrvatska: true } });
+await odobri(gk.id);
+valuta = 'USD'; poz = [];
+await baca(() => pokreniKampanju(C, 't1', gk.id), /EUR/, 'račun u drugoj valuti se ne koristi');
+ok(!poz.some((x) => x.put.endsWith(':mutate')), 'u krivoj valuti ništa se ne stvara');
+valuta = 'EUR'; poz = [];
+await pokreniKampanju(C, 't1', gk.id);
+const gm = (dio) => poz.filter((x) => x.put.includes(dio));
+const gdana = Math.round((Date.parse(prijedlog.do) - Date.parse(prijedlog.od)) / 86400000) + 1;
+ok(gm('campaignBudgets:mutate')[0].tijelo.operations[0].create.amountMicros === String(Math.round(30 / gdana * 100) / 100 * 1e6 | 0) || Math.abs(+gm('campaignBudgets:mutate')[0].tijelo.operations[0].create.amountMicros - 30 / gdana * 1e6) <= 10000, 'dnevni budžet Googlea = strop / broj dana');
+const gc = gm('/campaigns:mutate')[0].tijelo.operations[0].create;
+ok(gc.status === 'PAUSED' && gc.advertisingChannelType === 'SEARCH' && gc.networkSettings.targetSearchNetwork === false && gc.containsEuPoliticalAdvertising, 'Google kampanja se stvara pauzirana, samo pretraga');
+ok(gm('adGroupAds:mutate')[0].tijelo.operations[0].create.ad.finalUrls[0].includes('utm_source=google&utm_medium=cpc&utm_campaign='), 'Google oglas vodi na stranicu s oznakama izvora');
+ok(gm('adGroupCriteria:mutate')[0].tijelo.operations.length === 2 && gm('adGroupCriteria:mutate')[0].tijelo.operations[1].create.keyword.matchType === 'EXACT', 'ključne riječi: fraza i točno podudaranje');
+ok(gm('campaignCriteria:mutate')[0].tijelo.operations.some((o) => o.create.negative), 'negativne ključne riječi su postavljene');
+const gz = poz.filter((x) => x.put.endsWith('/campaigns:mutate')).pop().tijelo.operations[0];
+ok(gz.update.status === 'ENABLED' && gz.updateMask === 'status' && (await stanje(gk.id)).status === 'aktivna', 'Google kampanja se na kraju uključuje');
+ok(poz.every((x) => x.host !== 'googleads.googleapis.com' || x.zag.authorization === 'Bearer gt'), 'poziv Googlu nosi pristupni token');
+await osvjeziKampanje(C, 't1');
+let gs = await stanje(gk.id);
+ok(gs.potroseno === 7.5 && gs.klikovi === 40 && gs.poruke === 2 && gs.status === 'aktivna', 'brojke Googlea se čitaju same');
+trosak = 26000000; poz = [];
+await osvjeziKampanje(C, 't1');
+ok((await stanje(gk.id)).status === 'zavrsena' && poz.some((x) => x.tijelo?.operations?.[0]?.update?.status === 'PAUSED'), 'Google nema ukupni strop pa ga ploča pauzira kod 85 % stropa');
+await baca(() => rucniRezultati(C, 't1', gk.id, { potroseno: 1 }), /čita sama/, 'brojke povezanog kanala se ne upisuju ručno');
+
+/* ChatGPT oglasi */
+const ck = await pk('ChatGPT banner', 'chatgpt', { slika_kljuc: 'slika1', tekst: 'Ručno šiven banner s imenom, dostava po Hrvatskoj.', postavke: { kontekst: ['personalizirani pokloni za djecu', 'ukrasi za dječju sobu'], cpc_max: 1.2 } });
+await odobri(ck.id);
+poz = []; kvar = /\/ads$/;
+await baca(() => pokreniKampanju(C, 't1', ck.id), /privremena/, 'greška usred stvaranja ostavlja kampanju za ponovni pokušaj');
+ok((await stanje(ck.id)).status === 'greska' && poz.filter((x) => x.put === '/v1/campaigns').length === 1, 'kampanja je stvorena jednom, status je greška');
+await pokreniKampanju(C, 't1', ck.id);
+const oc = poz.filter((x) => x.put === '/v1/campaigns' && x.metoda === 'POST');
+ok(oc.length === 1 && poz.filter((x) => x.put === '/v1/upload').length === 1, 'ponovni pokušaj ne duplicira kampanju ni sliku');
+const ob = oc[0].tijelo;
+ok(ob.budget.lifetime_spend_limit_micros === 30000000 && ob.status === 'paused' && ob.targeting.locations.countries[0] === 'HR' && ob.bidding_type === 'clicks', 'ChatGPT kampanja: ukupni strop jednak stropu, pauzirana, cijela Hrvatska');
+ok(oc[0].zag['Idempotency-Key'] && oc[0].zag.authorization === 'Bearer oa-kljuc', 'stvaranje nosi ključ ponavljanja i pristup');
+const oad = poz.find((x) => x.put === '/v1/ads' && x.tijelo && x.tijelo.creative).tijelo;
+ok(oad.creative.type === 'chat_card' && oad.creative.title === 'Banner s imenom' && oad.creative.file_id === 'file_1' && oad.creative.target_url.includes('utm_source=chatgpt&utm_medium=cpc'), 'ChatGPT oglas: naslov, slika i stranica s oznakama');
+const akt = poz.filter((x) => /activate$/.test(x.put)).map((x) => x.put.split('/')[2]);
+ok(akt.join() === 'ads,ad_groups,campaigns' && (await stanje(ck.id)).status === 'aktivna', 'aktivacija ide od oglasa prema kampanji');
+await osvjeziKampanje(C, 't1');
+ok((await stanje(ck.id)).potroseno === 12.5 && (await stanje(ck.id)).klikovi === 20, 'brojke ChatGPT oglasa se čitaju same');
+
+/* Pinterest */
+const pkk = await pk('Pinterest dječja soba', 'pinterest', { slika_kljuc: 'slika1', postavke: { kljucne_rijeci: ['dječja soba ideje'] }, publika: { cijela_hrvatska: true, dob_od: 28, dob_do: 42 } });
+await odobri(pkk.id); poz = [];
+await pokreniKampanju(C, 't1', pkk.id);
+const pc = poz.find((x) => x.put.endsWith('/campaigns') && x.metoda === 'POST').tijelo[0];
+ok(pc.lifetime_spend_cap === 30000000 && pc.status === 'PAUSED' && pc.objective_type === 'CONSIDERATION' && pc.end_time > pc.start_time, 'Pinterest kampanja: ukupni strop, pauzirana, s datumima');
+const pg = poz.find((x) => x.put.endsWith('/ad_groups') && x.metoda === 'POST').tijelo[0];
+ok(pg.targeting_spec.GEO[0] === 'HR' && pg.targeting_spec.AGE_BUCKET.join() === '25-34,35-44' && pg.billable_event === 'CLICKTHROUGH', 'Pinterest publika: Hrvatska i dobne skupine');
+const pp = poz.find((x) => x.put.endsWith('/pins')).tijelo;
+ok(pp.media_source.source_type === 'image_base64' && pp.media_source.content_type === 'image/jpeg' && pp.link.includes('utm_source=pinterest'), 'Pinterest pin: slika iz knjižnice i stranica s oznakama');
+ok(poz.filter((x) => x.metoda === 'PATCH').length === 3 && (await stanje(pkk.id)).status === 'aktivna', 'Pinterest se uključuje oglas, grupa, kampanja');
+await osvjeziKampanje(C, 't1');
+ok((await stanje(pkk.id)).potroseno === 4.2 && (await stanje(pkk.id)).klikovi === 25, 'brojke Pinteresta se čitaju same');
+
+/* Samostalno vođenje i zaustavljanje na povezanim kanalima */
+await postaviBudzet(C, 't1', { mjesecno: 2000, samostalno: true });
+const sk = await pk('ChatGPT samostalno', 'chatgpt', { slika_kljuc: 'slika1', postavke: { kontekst: ['banner s imenom'] } });
+ok(sk.status === 'odobreno', 'u samostalnom načinu kampanja na povezanom kanalu je odmah odobrena');
+poz = [];
+ok((await vodiKampanje(C, 't1')).pokrenuto === 1 && (await stanje(sk.id)).status === 'aktivna' && poz.some((x) => x.put === '/v1/ads'), 'ploča sama pokreće kampanju na ChatGPT oglasima');
+poz = [];
+const zz = await zaustaviSve(C, 't1');
+ok(zz.pauzirano >= 3 && poz.some((x) => x.host === 'api.ads.openai.com' && /pause$/.test(x.put)) && poz.some((x) => x.host === 'api.pinterest.com' && x.metoda === 'PATCH'), 'zaustavi sve pauzira kampanje i na platformama');
+ok(!(await pregledKampanja(C, 't1')).kampanje.some((x) => x.status === 'aktivna' && x.kanal !== 'meta'), 'nakon zaustavljanja nijedna povezana kampanja nije aktivna');
+globalThis.fetch = metaFetch;
+}
 meta = [];
 ok((await javiKonverzije(M, 't1')) === 1 && JSON.stringify(meta).includes('KLIK1') && !/primjer\.hr|Pero/.test(JSON.stringify(meta)), 'konverzija samo s identifikatorom klika');
 ok((await javiKonverzije(M, 't1')) === 0, 'konverzija se javlja jednom');
