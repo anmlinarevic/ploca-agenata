@@ -4,6 +4,7 @@ import { pregledZakazanog, pregledObveza, urediObvezu, zakazi, otkaziZakazano } 
 import { pregledWebova, spremiWeb, osvjeziWebove } from '../../../packages/poslovanje/webstranice.js';
 import { spojiPr, vratiPr, sinkronizirajPr, githubPodesen } from '../../../packages/poslovanje/github.js';
 import { pregledCjenika, spremiStavku, uvezi, zadatakObjave, parraCsv } from '../../../packages/poslovanje/cjenik.js';
+import { pregledNabave, dodajStranicu, ukloniStranicu, stanjeNovosti } from '../../../packages/poslovanje/nabava.js';
 import { provjeriSpajanja } from '../../../packages/poslovanje/oglasni-kanali.js';
 import { postaviBudzet, zaustaviSve, odluciZahtjev, rucniRezultati, vodiKampanje, pregledKampanja, predloziKampanju, odluciKampanju, pokreniKampanju, pauzirajKampanju, osvjeziKampanje, javiKonverzije, googleCsv, oglasiPodeseni } from '../../../packages/poslovanje/kampanje.js';
 import { zadnjiPregledi, pregledKonkurencije, postaviStanje, dodajKonkurenta, VRSTE as VRSTE_PREGLEDA } from '../../../packages/poslovanje/pregledi.js';
@@ -174,6 +175,25 @@ export async function apiV3(request, env, u, tenant, putanja, body, h) {
     const vrsta = q.get('vrsta') || 'tjedni';
     if (!VRSTE_PREGLEDA.includes(vrsta)) return greska('Nepoznata vrsta pregleda', 400);
     return json({ vrsta, pregledi: await zadnjiPregledi(env, tenant, vrsta, 2) });
+  }
+  // ---- Nabava: stranice dobavljača koje agent dnevno provjerava ----
+  if (m === 'GET' && putanja === '/api/nabava') return json(await pregledNabave(env, tenant));
+  if (m === 'POST' && putanja === '/api/nabava/stranice') {
+    const x = await dodajStranicu(env, tenant, body);
+    await zapis('nabava_stranica_dodana', 'nabava_stranice', x.id, { naziv: x.naziv, url: x.url });
+    return json(x);
+  }
+  if (m === 'POST' && (r = /^\/api\/nabava\/stranice\/([\w-]+)\/ukloni$/.exec(putanja))) {
+    const x = await ukloniStranicu(env, tenant, r[1]);
+    await zapis('nabava_stranica_uklonjena', 'nabava_stranice', r[1], x);
+    return json({ ok: true });
+  }
+  if (m === 'POST' && (r = /^\/api\/nabava\/novosti\/([\w-]+)$/.exec(putanja))) return json(await stanjeNovosti(env, tenant, r[1], body?.stanje));
+  if (m === 'POST' && putanja === '/api/nabava/provjeri') {
+    const x = await zovi('/nabava', {});
+    if (!x.ok) return greska(x.greska, x.status || 502);
+    await zapis('nabava_provjera_zatrazena', 'nabava_stranice', tenant, null);
+    return json({ ok: true, pokretanje_id: x.pokretanje_id });
   }
   if (m === 'GET' && putanja === '/api/konkurencija') return json(await pregledKonkurencije(env, tenant));
   if (m === 'POST' && putanja === '/api/konkurencija') {

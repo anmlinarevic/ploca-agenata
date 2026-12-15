@@ -445,3 +445,56 @@ for (const put of ['/api/zakazano', '/api/obveze', '/api/webovi', '/api/cjenik',
 ok((await ploca('/api/postavke', { raspored: true, limit_usd: 20 })).status === 200 && (await ploca('/api/postavke', { uloga: 'admin' })).status === 400 && (await ploca('/api/postavke', { limit_usd: 9999 })).status === 400, 'postavke: samo dopuštene');
 ok((await ploca(`/api/kampanje/${k.id}/pokreni`, {}, { tko: 'drugi@primjer.hr' })).status === 400, 'drugi zakupac ne pokreće kampanju');
 globalThis.fetch = praviFetch;
+
+/* ---------------- Nabava: stranice dobavljača, novosti, stanje bez normi ---------------- */
+{
+  const ctxN = { tenantId: 't1', agent: 'materijal' };
+  await baca(() => ploca('/api/nabava/stranice', { url: 'http://liupka.example/tkanine' }).then((r) => { if (r.status !== 400) throw new Error('status ' + r.status); throw new Error('https'); }), /https/, 'stranica mora biti https');
+  ok((await ploca('/api/nabava/stranice', { url: 'https://192.168.0.1/x' })).status === 400, 'stranica ne smije biti IP adresa');
+  ok((await ploca('/api/nabava/stranice', { url: 'https://liupka.example/tkanine', nove: false, popusti: false })).status === 400, 'treba pratiti barem nove tkanine ili popuste');
+  const st1 = (await ploca('/api/nabava/stranice', { url: 'https://liupka.example/tkanine', naziv: 'Liupka' })).d;
+  ok(!!st1.id && (await ploca('/api/nabava/stranice', { url: 'https://liupka.example/tkanine' })).status === 400, 'ista stranica se ne prati dvaput');
+  const st2 = (await ploca('/api/nabava/stranice', { url: 'https://tkanine.example/akcija', naziv: 'Tkanine', nove: false })).d;
+  ok(!V3.concat(PISANJE).some((t) => /nabava_stranic|ukloni_stranicu/.test(t.name)), 'agent ne mijenja popis stranica');
+
+  const popis = await alat('dohvati_stranice_nabave').run({}, ctxN, E);
+  ok(popis.stranice.length === 2 && popis.stranice.every((s) => s.prva_provjera), 'agent vidi stranice; sve čekaju prvu provjeru');
+
+  // prva provjera: osnovica, „nova” se ne bilježi, popust da
+  const r1 = await alat('zabiljezi_provjeru_stranice').run({ stranica_id: st1.id, sazetak: 'D12 18,90 €; D21 18,90 €; D30 21,00 €',
+    novosti: [{ vrsta: 'nova', naslov: 'D30 pamuk' }, { vrsta: 'popust', naslov: 'D21 pamuk', cijena: 14.9, stara_cijena: 18.9, vrijedi_do: zaDana(5), url: 'https://liupka.example/d21' }] }, ctxN, E);
+  ok(r1.osnovica && r1.zabiljezeno === 1 && r1.preskoceno === 1, 'prva provjera: osnovica, nove tkanine se ne bilježe, popust se bilježi');
+  const r2 = await alat('zabiljezi_provjeru_stranice').run({ stranica_id: st1.id, sazetak: 'D12 18,90 €; D21 14,90 €; D30 21,00 €; D31 21,00 €',
+    novosti: [{ vrsta: 'nova', naslov: 'D31 pamuk', url: 'https://liupka.example/d31' }, { vrsta: 'popust', naslov: 'D21 pamuk', cijena: 14.9, stara_cijena: 18.9 }] }, ctxN, E);
+  ok(!r2.osnovica && r2.zabiljezeno === 1 && r2.vec_poznato === 1, 'druga provjera: nova tkanina se bilježi, isti popust se ne udvostručuje');
+  await baca(() => alat('zabiljezi_provjeru_stranice').run({ stranica_id: st1.id, sazetak: 'nešto nešto nešto', novosti: [{ vrsta: 'nova', naslov: 'Lažna', url: 'https://zlo.example/x' }] }, ctxN, E), /istoj domeni/, 'poveznica novosti mora biti na domeni stranice');
+  await baca(() => alat('zabiljezi_provjeru_stranice').run({ stranica_id: st1.id, sazetak: 'nešto nešto nešto', novosti: [{ vrsta: 'popust', naslov: 'Skuplje', cijena: 20, stara_cijena: 18 }] }, ctxN, E), /manja/, 'popust mora biti jeftiniji od stare cijene');
+  await baca(() => alat('zabiljezi_provjeru_stranice').run({ stranica_id: 'nema', sazetak: 'nešto nešto nešto' }, ctxN, E), /ne postoji/, 'agent ne piše za stranicu koje nema na popisu');
+  await baca(() => alat('zabiljezi_provjeru_stranice').run({ stranica_id: st1.id, sazetak: 'nešto nešto nešto' }, { tenantId: 't2', agent: 'materijal' }, E), /ne postoji/, 'drugi zakupac ne vidi tuđe stranice');
+  // stranica koja ne prati nove tkanine
+  const r3 = await alat('zabiljezi_provjeru_stranice').run({ stranica_id: st2.id, sazetak: 'prva osnovica stranice', novosti: [] }, ctxN, E);
+  const r4 = await alat('zabiljezi_provjeru_stranice').run({ stranica_id: st2.id, sazetak: 'druga osnovica stranice', novosti: [{ vrsta: 'nova', naslov: 'Ne prati se' }] }, ctxN, E);
+  ok(r3.osnovica && r4.zabiljezeno === 0 && r4.preskoceno === 1, 'nove tkanine se ne bilježe ako ih vlasnik ne prati');
+  await alat('zabiljezi_provjeru_stranice').run({ stranica_id: st2.id, greska: 'Stranica ne radi (500)' }, ctxN, E);
+
+  const nab = (await ploca('/api/nabava')).d;
+  ok(nab.novosti.length === 2 && nab.novosti.some((x) => x.vrsta === 'popust' && x.stara_cijena === 18.9 && x.stranica === 'Liupka'), 'ploča vidi novosti sa stranicom');
+  ok(nab.stranice.find((x) => x.id === st2.id).zadnja_greska === 'Stranica ne radi (500)' && !!nab.zadnja_provjera, 'ploča vidi grešku stranice i zadnju provjeru');
+  ok((await ploca('/api/nabava', undefined, { tko: 'drugi@primjer.hr' })).d.stranice.length === 0, 'drugi zakupac ne vidi tuđe stranice na ploči');
+  ok((await ploca(`/api/nabava/novosti/${nab.novosti[0].id}`, { stanje: 'vidjeno' })).status === 200 && (await ploca('/api/nabava')).d.novosti.find((x) => x.id === nab.novosti[0].id).stanje === 'vidjeno', 'novost se označi kao viđena');
+  ok((await ploca(`/api/nabava/novosti/${nab.novosti[0].id}`, { stanje: 'x' })).status === 400, 'neispravno stanje novosti');
+  ok((await ploca(`/api/nabava/stranice/${st2.id}/ukloni`, {})).status === 200 && (await ploca('/api/nabava')).d.stranice.length === 1, 'stranica se uklanja');
+  ok((await ploca(`/api/nabava/stranice/${st1.id}/ukloni`, {}, { tko: 'drugi@primjer.hr' })).status === 400, 'drugi zakupac ne uklanja tuđu stranicu');
+  ok(db.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE tenant_id = 't1' AND akcija IN ('nabava_stranica_dodana', 'nabava_stranica_uklonjena', 'zabiljezi_provjeru_stranice')`).get().n >= 8, 'promjene popisa i provjere ostavljaju trag');
+
+  // Stanje skladišta bez potrošnje po normama: nema rezervacija ni „slova”, status prema pragu
+  const { stanjeSkladista } = await import('../packages/poslovanje/index.js');
+  const art = [{ id: 'D12', kategorija: 'tkanina', jedinica: 'm2', prag: 0.5 }];
+  const kret = [{ artikl_id: 'D12', vrsta: 'ulaz', kolicina: 0.3, kad: prije(2) }];
+  const norme = { slovo_sirina_cm: 15, slovo_visina_cm: 15, sav_cm: 1, slojevi: 2, iskoristivost: 0.8 };
+  const bez = stanjeSkladista(art, kret, [], { ...norme, potrosnja_automatski: 0 }, new Date())[0];
+  const sa = stanjeSkladista(art, kret, [], { ...norme, potrosnja_automatski: 1 }, new Date())[0];
+  ok(bez.slova === null && bez.status === 'uskoro' && Number.isFinite(sa.slova), 'bez automatske potrošnje nema „slova”, a status ide prema pragu');
+  const pr = (await ploca('/api/poslovanje')).d;
+  ok(pr.skladiste.every((x) => 'dobavljac' in x && 'zadnji_ulaz' in x), 'skladište nosi dobavljača i zadnju narudžbu');
+}

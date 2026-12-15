@@ -9,7 +9,7 @@ export const PRESETI = {
   trendovi: `${CITANJE},dohvati_mreze,dohvati_objave,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
   upiti: 'dohvati_upite_za_odgovor,predlozi_odgovor,dohvati_cjenik,dohvati_kalendar,dohvati_registar,dodaj_aktivnost',
   financije: `${CITANJE},dohvati_financije,dohvati_prodaju,dohvati_leadove,dohvati_racune,dohvati_obveze,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
-  materijal: `${CITANJE},dohvati_skladiste,dohvati_narudzbe,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
+  materijal: `${CITANJE},dohvati_skladiste,dohvati_narudzbe,dohvati_stranice_nabave,zabiljezi_provjeru_stranice,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
   propisi: `${CITANJE},dohvati_obveze,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
   konkurencija: `${CITANJE},dohvati_mreze,azuriraj_konkurenta,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,
   seo: `${CITANJE},dohvati_web,dohvati_webove,spremi_registar,dodaj_aktivnost,dodaj_odluku,spremi_izvjestaj`,

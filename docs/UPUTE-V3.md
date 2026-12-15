@@ -57,7 +57,7 @@ npx wrangler d1 export ploca --remote --output "$HOME\ploca-prije-v3.sql" --conf
 
 ### A4. Migracije baze
 
-Prvo pogledaj što čeka (očekuje se 0019 do 0025; 0025 prepisuje tablicu kampanja i dodaje budžet, pa izvezi bazu prije):
+Prvo pogledaj što čeka (očekuje se 0019 do 0027; 0025 prepisuje tablicu kampanja i dodaje budžet, pa izvezi bazu prije; 0027 dodaje Nabavu i isključuje automatsku potrošnju po normama):
 
 ```powershell
 npx wrangler d1 migrations list ploca --remote --config apps/mcp/wrangler.jsonc
@@ -145,6 +145,7 @@ Na **Konekcije**:
 - **Mjesečni limit** (zadano 20 USD): postavi prije ostalog.
 - **Tjedni i mjesečni pregled agenata**: tjedni ima 4 agenta, mjesečni 10. Nakon prvog tjedna pogledaj potrošnju.
 - **Nacrti odgovora**: agent piše nacrt, a šalješ ti.
+- **Nabava (dnevna provjera stranica dobavljača)**: ne treba prekidač. Svaki dan u 6:00 UTC izvršitelj pokrene agenta Nabava ako je na Proizvodnji dodana barem jedna stranica. Jedna provjera troši oko 0,05 do 0,3 USD ovisno o broju stranica. Isključiš je tako da ukloniš stranice. Gumb „Provjeri sada” radi isto na zahtjev.
 
 ---
 

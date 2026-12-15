@@ -691,8 +691,8 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       agenti: [['VO', 'Voditelj (Koordinator)', R_, 1], ['FI', 'Financije', K_, 1], ['PR', 'Propisi i obveze', M_, 1]] },
     { id: 'prodaja', naziv: 'Prodaja', opis: 'Upiti, leadovi i narudžbe', link: '/leadovi.html', faza: 'Radi',
       agenti: [['UP', 'Upiti', M_, 1], ['PL', 'Planer narudžbi', R_, 1]] },
-    { id: 'proizvodnja', naziv: 'Proizvodnja', opis: 'Skladište i nabava', link: '/skladiste.html', faza: 'Radi',
-      agenti: [['SK', 'Skladište', K_, 1], ['NA', 'Nabava', M_, 1]] },
+    { id: 'proizvodnja', naziv: 'Proizvodnja', opis: 'Nabava i stanje tkanina', link: '/skladiste.html', faza: 'Radi',
+      agenti: [['NA', 'Nabava', M_, 1]] },
     { id: 'mreze', naziv: 'Društvene mreže', opis: 'Instagram, Facebook, TikTok', link: '/mreze.html', faza: 'Radi',
       agenti: [['AM', 'Analitičar mreža', R_, 1], ['TR', 'Trendovi', M_, 1], ['KS', 'Kreator sadržaja', K_, 0]] },
     { id: 'marketing', naziv: 'Marketing', opis: 'Strategija, kampanje, SEO, sadržaj, konkurencija', link: '/kampanje.html', faza: 'Radi',
@@ -1119,7 +1119,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
   function najmanjeTkanine(P) {
     var poznate = P.skladiste.filter(function (a) { return a.kategorija === 'tkanina' && a.status !== 'nepoznato'; });
     var trazene = poznate.filter(function (a) { return a.tempoTjedno > 0 || a.rezervirano > 0; });
-    var l = (trazene.length ? trazene : poznate).slice().sort(function (a, b) { return a.slova - b.slova; });
+    var l = (trazene.length ? trazene : poznate).slice().sort(function (a, b) { return a.raspolozivo - b.raspolozivo; });
     return { a: l[0] || null, poznatih: poznate.length };
   }
   /* 1 odluka čeka, 2–4 odluke čekaju, 5+ odluka čeka (11–14 kao 5+) */
@@ -1175,7 +1175,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     if (P) (P.ponude || []).filter(function (p) { return !p.isporuka_od && ['prihvacena', 'racun', 'djelomicno'].indexOf(p.stanje) >= 0; }).forEach(function (p) {
       out.push({ vrsta: 'zaTebe', odjel: 'prodaja', agent: 'planer', naslov: 'Upiši datum isporuke za ponudu ' + p.broj + ' u Parri', opis: 'Prihvaćena je, ali bez datuma ne ulazi u kalendar ni u kapacitet.', link: '/kalendar.html', gumb: 'Kalendar' });
     });
-    if (P && !najmanjeTkanine(P).poznatih) out.push({ vrsta: 'zaTebe', odjel: 'proizvodnja', agent: 'skladiste', naslov: 'Upiši inventuru tkanina', opis: 'Bez stanja skladište ne zna koliko slova možeš.', link: '/skladiste.html', gumb: 'Proizvodnja' });
+    if (P && !najmanjeTkanine(P).poznatih) out.push({ vrsta: 'zaTebe', odjel: 'proizvodnja', agent: 'skladiste', naslov: 'Upiši inventuru tkanina', opis: 'Bez stanja ne znam što je pri dnu pa ni kad naručiti.', link: '/skladiste.html', gumb: 'Proizvodnja' });
     var tj = (S.tjedni || []).slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }), zt = tj[tj.length - 1];
     var prosli = isoTjedan(new Date(Date.now() - 7 * 86400000)).id;
     if (!zt || zt.id < prosli) out.push({ vrsta: 'zaTebe', odjel: 'prodaja', agent: 'koordinator', naslov: 'Upiši brojke za prošli tjedan', opis: 'Upiti, narudžbe i izvori kupaca. Dok se ne spoji Gmail, upite upisuješ ručno.', link: '#brojke', gumb: 'Brojke' });
@@ -1329,7 +1329,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     if (P) {
       var nisko = P.skladiste.filter(function (a) { return a.status === 'kriticno' || a.status === 'nisko'; });
       var naj = najmanjeTkanine(P);
-      k.push(kpiHtml('Skladište', String(nisko.length), nisko.length ? 'materijala pri dnu: ' + nisko.slice(0, 2).map(function (a) { return a.naziv; }).join(', ') : naj.a ? 'najmanje tkanine: „' + naj.a.naziv + '”, oko ' + naj.a.slova + ' slova' : 'stanje tkanina još nije upisano', 'Skladište', '/skladiste.html', nisko.some(function (a) { return a.status === 'kriticno'; })));
+      k.push(kpiHtml('Skladište', String(nisko.length), nisko.length ? 'materijala pri dnu: ' + nisko.slice(0, 2).map(function (a) { return a.naziv; }).join(', ') : naj.a ? 'najmanje tkanine: „' + naj.a.naziv + '”, ' + decimalno(naj.a.raspolozivo) + ' m²' : 'stanje tkanina još nije upisano', 'Skladište', '/skladiste.html', nisko.some(function (a) { return a.status === 'kriticno'; })));
     }
     var V = S.v3 || {}, ceka0 = stavkeCekaTebe();
     var sad28 = function (l) { return l; };
@@ -1415,7 +1415,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     ceka.forEach(function (x) { poOdjelu[x.odjel] = (poOdjelu[x.odjel] || 0) + 1; });
     var vijest = {
       prodaja: P ? (function () { var k = (P.ponude || []).filter(function (p) { return p.stanje === 'poslana'; }).length; return !k ? 'Nema poslanih ponuda koje čekaju odgovor.' : k === 1 ? '1 poslana ponuda čeka odgovor.' : k + (k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? ' poslane ponude čekaju odgovor.' : ' poslanih ponuda čeka odgovor.'); })() : 'Kalendar se ne može učitati.',
-      proizvodnja: P ? (function () { var n = najmanjeTkanine(P); return !n.a ? 'Stanje tkanina još nije upisano.' : n.a.slova < 1 ? '„' + n.a.naziv + '” je potrošena: naruči je.' : '„' + n.a.naziv + '” je dovoljna za oko ' + n.a.slova + ' slova.'; })() : 'Skladište se ne može učitati.',
+      proizvodnja: P ? (function () { var n = najmanjeTkanine(P); return !n.a ? 'Stanje tkanina još nije upisano.' : n.a.raspolozivo <= 0 ? '„' + n.a.naziv + '” je potrošena: naruči je.' : 'Najmanje je „' + n.a.naziv + '”: ' + decimalno(n.a.raspolozivo) + ' m².'; })() : 'Skladište se ne može učitati.',
       mreze: M && M.meta.zadnje ? 'Instagram: doseg ' + tockeBr(M.kanali.instagram.doseg28) + ' u 28 dana' : 'Meta još nije spojena.',
       financije: F ? 'Čeka uplatu ' + eur(F.cekaUplatu) + '.' + (F.troskovi.spojeno ? ' Na žiro računu ' + (F.troskovi.stanje ? eur(F.troskovi.stanje.iznos) : '–') + ' (izvod do ' + F.troskovi.zadnjiMjesec.slice(5) + '/' + F.troskovi.zadnjiMjesec.slice(0, 4) + ').' : ' Izvodi još nisu upisani.') : 'Parra se ne može učitati.',
       web: 'Prijedlozi izmjena stranice idu kao pull request.'

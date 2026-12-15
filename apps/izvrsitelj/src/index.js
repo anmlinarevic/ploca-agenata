@@ -231,6 +231,8 @@ async function obradi(env, { pokretanje_id: id, tenant_id: tenant }) {
       if (!zadatak) return await kraj('greska', null, 'Odluka ne postoji.');
     } else if (p.zadatak_id) {
       zadatak = await tekstZadatka(env, tenant, p.zadatak_id);
+    } else if (p.vrsta === 'nabava') {
+      zadatak = 'Napravi dnevnu provjeru stranica dobavljača prema svojim uputama (nove tkanine i popusti).';
     } else if (p.vrsta === 'nacrti') {
       zadatak = 'Pripremi nacrte odgovora na upite koji čekaju, prema svojim uputama.';
     } else {
@@ -286,6 +288,17 @@ async function stavNacrte(env, tenant, { prisilno = false } = {}) {
   return stavi(env, { tenant, agent: 'upiti', vrsta: 'nacrti', opis: 'Nacrti odgovora na upite' });
 }
 
+/** Dnevna provjera stranica dobavljača: samo ako zakupac prati barem jednu stranicu i agent Nabava ima token; najviše jednom u 10 sati (ručna provjera ne udvostručuje cron). */
+async function stavNabavu(env, tenant, { ručno = false } = {}) {
+  if (!(parse(env.AGENT_TOKENS) || {})[tenant]?.materijal) return { greska: 'Agent Nabava nema token.', status: 422 };
+  const { n } = await jedan(env, `SELECT COUNT(*) AS n FROM nabava_stranice WHERE tenant_id = ?`, tenant);
+  if (!n) return { greska: 'Nema stranica koje se prate.', status: 422 };
+  const radi = await jedan(env, `SELECT id FROM pokretanja WHERE tenant_id = ? AND agent = 'materijal' AND vrsta = 'nabava' AND (status IN ('u_redu', 'radi') OR kreirano >= ?) LIMIT 1`,
+    tenant, new Date(Date.now() - (ručno ? 10 * 60000 : 10 * 3600000)).toISOString());
+  if (radi) return { id: radi.id, vec: true };
+  return { id: await stavi(env, { tenant, agent: 'materijal', vrsta: 'nabava', opis: ručno ? 'Provjera stranica dobavljača (na zahtjev)' : 'Dnevna provjera stranica dobavljača' }) };
+}
+
 /** Tjedni ponedjeljkom i mjesečni 1. u mjesecu; ako 1. pada u ponedjeljak, samo mjesečni. */
 async function rasporedi(env, mjesecni) {
   const { results } = await env.DB.prepare(`SELECT id FROM tenants`).all();
@@ -337,6 +350,10 @@ export default {
       if (radi) return json({ greska: 'Odluka je već kod koordinatora ili agenta' }, 409);
       return json({ pokretanje_id: await stavi(env, { tenant, agent: 'koordinator', vrsta: 'odluka', opis: `Odobreno: ${kratko(o.naslov, 180)}`, odlukaId: oid }) });
     }
+    if (url.pathname === '/nabava') {
+      const x = await stavNabavu(env, tenant, { ručno: true });
+      return x.greska ? json({ greska: x.greska }, x.status) : json({ pokretanje_id: x.id, vec_radi: !!x.vec });
+    }
     if (url.pathname === '/nacrti') {
       const id = await stavNacrte(env, tenant, { prisilno: true });
       return id ? json({ pokretanje_id: id }) : json({ greska: 'Nema upita bez nacrta ili agent Upiti još nema token.' }, 409);
@@ -362,6 +379,7 @@ export default {
       await izvrsiZakazano(env, t);
       const { results } = await env.DB.prepare(`SELECT id FROM tenants`).all();
       for (const r of results) await stavNacrte(env, r.id);
+      if (t.getUTCHours() === 6 && t.getUTCMinutes() === 0) for (const r of results) await stavNabavu(env, r.id).catch((e) => console.error('Nabava', r.id, String(e.message || e)));
       if (t.getUTCHours() !== 6 || t.getUTCMinutes() !== 0) return;
       if (t.getUTCDate() === 1) return rasporedi(env, true);
       if (t.getUTCDay() === 1) return rasporedi(env, false);

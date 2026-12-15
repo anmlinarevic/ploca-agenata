@@ -5,6 +5,7 @@ import { pregledZakazanog, pregledObveza, zakazi, otkaziZakazano } from '../../.
 import { pregledWebova } from '../../../packages/poslovanje/webstranice.js';
 import { predloziStranicu, otvoriPr, dopuniPr, popisDatoteka, procitajDatoteku, SMJESTAJI } from '../../../packages/poslovanje/github.js';
 import { predloziKampanju, pregledKampanja, zatraziPromjenu, MAX_STROP, KANALI } from '../../../packages/poslovanje/kampanje.js';
+import { stranicePrema, zabiljeziProvjeru } from '../../../packages/poslovanje/nabava.js';
 import { pregledCjenika } from '../../../packages/poslovanje/cjenik.js';
 import { upitiZaNacrt, spremiNacrt } from '../../../packages/poslovanje/poruke.js';
 import { datumZagreb } from '../../../packages/poslovanje/index.js';
@@ -153,6 +154,25 @@ export const V3 = [
     run: async (a, ctx, env) => {
       const r = await predloziKampanju(env, ctx.tenantId, a, ctx.agent);
       await nadzor(env, ctx, 'predlozi_kampanju', 'kampanje', r.id, { naziv: a.naziv, strop: a.strop });
+      return r;
+    },
+  },
+  {
+    name: 'dohvati_stranice_nabave',
+    description: 'Stranice dobavljača koje vlasnik prati: id, naziv, adresa, prati li nove tkanine i/ili popuste, kad je zadnji put provjereno i sažetak onoga što je tada viđeno (osnovica za usporedbu). Popis određuje vlasnik; agent ga ne mijenja.',
+    inputSchema: prazno,
+    run: async (_a, ctx, env) => ({ stranice: await stranicePrema(env, ctx.tenantId) }),
+  },
+  {
+    name: 'zabiljezi_provjeru_stranice',
+    description: 'Rezultat dnevne provjere JEDNE stranice iz popisa. sazetak = kratak popis proizvoda koje vidiš s cijenama (sutra služi za usporedbu; obavezan). novosti = samo ono što je stvarno novo ili na popustu u odnosu na zadnji sazetak: vrsta nova | popust | nestasica | ostalo, naslov, detalj, cijena (sada, €), stara_cijena (€, za popust), vrijedi_do (YYYY-MM-DD), url proizvoda (ista domena). Prva provjera stranice samo postavlja osnovicu: nove tkanine se tada ne bilježe, popusti da. Ako stranicu nisi mogao pročitati, pošalji greska umjesto sazetka. Ne izmišljaj cijene.',
+    inputSchema: s({
+      stranica_id: str, sazetak: str, greska: str,
+      novosti: { type: 'array', maxItems: 15, items: s({ vrsta: { type: 'string', enum: ['nova', 'popust', 'nestasica', 'ostalo'] }, naslov: str, detalj: str, cijena: { type: 'number' }, stara_cijena: { type: 'number' }, vrijedi_do: str, url: str }, ['vrsta', 'naslov']) },
+    }, ['stranica_id']),
+    run: async (a, ctx, env) => {
+      const r = await zabiljeziProvjeru(env, ctx.tenantId, a);
+      await nadzor(env, ctx, 'zabiljezi_provjeru_stranice', 'nabava_stranice', a.stranica_id, { novosti: r.zabiljezeno, greska: a.greska ? 1 : 0 });
       return r;
     },
   },

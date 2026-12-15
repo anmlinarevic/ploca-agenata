@@ -271,7 +271,7 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
         if (!vec.c) {
           const { artikli, n } = await ucitaj(env, tenant);
           const postoji = new Set(artikli.map((a) => a.id));
-          for (const [artikl, kolicina] of Object.entries(potrosnjaNarudzbe(stara, n).po)) {
+          for (const [artikl, kolicina] of Object.entries(n.potrosnja_automatski !== 0 ? potrosnjaNarudzbe(stara, n).po : {})) {
             if (!postoji.has(artikl)) continue;
             naredbe.push(env.DB.prepare(`INSERT INTO skladiste_kretanja (tenant_id, id, artikl_id, vrsta, kolicina, kad, narudzba_id, napomena, tko)
               VALUES (?, ?, ?, 'potrosnja', ?, ?, ?, ?, 'sustav')`).bind(tenant, novi(), artikl, kolicina, kad, stara.id, `Narudžba ${stara.sifra}`));
@@ -348,12 +348,14 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
   }
 
   if (m === 'PUT' && (r = /^\/api\/artikli\/([\w-]+)$/.exec(putanja))) {
-    const a = await env.DB.prepare(`SELECT prag FROM artikli WHERE tenant_id = ? AND id = ?`).bind(tenant, r[1]).first();
+    const a = await env.DB.prepare(`SELECT prag, izvor FROM artikli WHERE tenant_id = ? AND id = ?`).bind(tenant, r[1]).first();
     if (!a) return greska('Artikl ne postoji', 404);
-    const prag = brojIli(body.prag, 'prag', 0, 100000);
+    // Prag i/ili dobavljač („Naručeno od”): što nije poslano, ostaje kako je bilo.
+    const prag = 'prag' in body ? brojIli(body.prag, 'prag', 0, 100000) : a.prag;
+    const izvor = 'izvor' in body ? (String(body.izvor ?? '').trim().slice(0, 120) || null) : a.izvor;
     await env.DB.batch([
-      env.DB.prepare(`UPDATE artikli SET prag = ? WHERE tenant_id = ? AND id = ?`).bind(prag, tenant, r[1]),
-      audit(env, u, tenant, 'artikl_prag', 'artikli', r[1], a, { prag }),
+      env.DB.prepare(`UPDATE artikli SET prag = ?, izvor = ? WHERE tenant_id = ? AND id = ?`).bind(prag, izvor, tenant, r[1]),
+      audit(env, u, tenant, 'artikl_prag', 'artikli', r[1], a, { prag, izvor }),
     ]);
     return json({ ok: true });
   }

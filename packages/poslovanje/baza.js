@@ -43,7 +43,9 @@ async function ucitajPonude(env, tenant) {
 export async function pregled(env, tenant, od, pogled = 'tjedan') {
   const [{ artikli, kretanja, narudzbe, n }, { ponude, sink }] = await Promise.all([ucitaj(env, tenant), ucitajPonude(env, tenant)]);
   const sada = new Date();
-  const skladiste = stanjeSkladista(artikli, kretanja, narudzbe, n, sada);
+  const zadnjiUlaz = {};
+  for (const k of kretanja) if (k.vrsta === 'ulaz' && (!zadnjiUlaz[k.artikl_id] || k.kad > zadnjiUlaz[k.artikl_id].kad)) zadnjiUlaz[k.artikl_id] = { kad: k.kad, kolicina: k.kolicina };
+  const skladiste = stanjeSkladista(artikli, kretanja, narudzbe, n, sada).map((a) => ({ ...a, dobavljac: a.izvor || null, zadnji_ulaz: zadnjiUlaz[a.id] || null }));
   const dan = /^\d{4}-\d{2}-\d{2}$/.test(od || '') ? od : datumZagreb(sada);
   return {
     danas: datumZagreb(sada),
