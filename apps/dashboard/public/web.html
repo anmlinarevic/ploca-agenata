@@ -299,12 +299,14 @@ table.gsc td.tekst { overflow-wrap: anywhere; }
   var broj = function (x) { return x == null ? '–' : P.broj(x); };
   function webKartica(w) {
     var m = w.mjere || {}, gs = m.gsc, ga = m.ga4, br = m.brzina;
-    var kv = function (n, v) { return '<div class="red" style="display:flex;justify-content:space-between;gap:10px"><span class="sitno">' + n + '</span><b>' + v + '</b></div>'; };
+    var t = function (ton, n, v, o) { return '<div class="kartica kpi ton-' + ton + '"><span class="naziv">' + n + '</span><span class="broj">' + v + '</span>' + (o ? '<span class="opis">' + o + '</span>' : '') + '</div>'; };
     var greske = [gs, ga, br].filter(function (x) { return x && x.greska; }).map(function (x) { return '<p class="poruka greska" style="margin:0">' + esc(x.greska) + '</p>'; }).join('');
-    return '<div style="border-top:1px solid var(--line);padding:10px 0"><h3 style="font-size:17px">' + esc(w.naziv) + ' <span class="sitno">' + esc(w.domena) + '</span></h3><div class="mreza-polja">' +
-      '<div>' + kv('Klikovi s Googlea', gs ? broj(gs.klikovi) : '–') + kv('Pojavljivanja', gs ? broj(gs.pojavljivanja) : '–') + kv('Prosječna pozicija', gs ? broj(gs.pozicija) : '–') + '</div>' +
-      '<div>' + kv('Posjeti (28 d)', ga ? broj(ga.posjeti) : '–') + (ga && ga.izvori ? ga.izvori.slice(0, 3).map(function (i) { return kv(esc(i.naziv), broj(i.posjeti) + (i.upiti ? ' · ' + i.upiti + ' upit' : '')); }).join('') : '') + '</div>' +
-      '<div>' + kv('Brzina na mobitelu', br && br.ocjena != null ? br.ocjena + '/100' : '–') + (br && br.lcp ? kv('Najveći sadržaj', esc(br.lcp)) : '') + '</div></div>' + greske + '</div>';
+    var izv = ga && ga.izvori ? ga.izvori.slice(0, 3).map(function (i) { return esc(i.naziv) + ' ' + broj(i.posjeti) + (i.upiti ? ' (' + i.upiti + ' upit)' : ''); }).join(' · ') : '';
+    return '<div style="border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:17px">' + esc(w.naziv) + ' <span class="sitno">' + esc(w.domena) + '</span></h3><div class="kpi-red">' +
+      t('plavo', 'Posjeti', ga ? broj(ga.posjeti) : '–', izv || 'zadnjih 28 dana') +
+      t('plavo', 'Klikovi s Googlea', gs ? broj(gs.klikovi) : '–', gs ? broj(gs.pojavljivanja) + ' pojavljivanja' : '') +
+      t('plavo', 'Prosječna pozicija', gs ? broj(gs.pozicija) : '–', 'manje je bolje') +
+      t('plavo', 'Brzina na mobitelu', br && br.ocjena != null ? br.ocjena + '/100' : '–', br && br.lcp ? 'najveći sadržaj ' + esc(br.lcp) : '') + '</div>' + greske + '</div>';
   }
   function ucitajWebove() {
     return P.api('GET', '/api/webovi').then(function (d) {

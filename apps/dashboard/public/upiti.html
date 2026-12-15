@@ -18,6 +18,13 @@
   .poruka-upita.mi { border-left-color: var(--accent); }
   .upit textarea { width: 100%; min-height: 180px; padding: 10px; border: 1px solid var(--accent-line); border-radius: 3px; background: var(--white); }
   .radnje { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pk { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .pk > div { background: var(--white); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; justify-items: start; }
+  .pk .l { font-size: 13px; color: var(--ink-soft); } .pk .v { font-family: var(--font-display); font-size: 30px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pk .s { font-size: 13px; color: var(--ink-soft); }
+  .filtri-red { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; }
+  .filtri-red .naslov { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); margin-right: 4px; }
+  .filtri-red .razmak { width: 14px; }
   details > summary { cursor: pointer; font-weight: 600; font-size: 14px; min-height: 32px; }
 </style>
 <script src="ploca.js"></script>
@@ -37,6 +44,8 @@
 
 <main class="omot">
   <p class="poruka" id="status" aria-live="polite"></p>
+  <div class="pk" id="pk"></div>
+  <div class="filtri-red" id="filtri"></div>
   <div id="popis" style="display:flex;flex-direction:column;gap:22px"><p class="prazno">Učitavam…</p></div>
 </main>
 
@@ -51,7 +60,7 @@
   var SLANJE = { ceka: 'čeka slanje (do 10 minuta)', preuzeto: 'poslano Gmailu, još nije potvrđeno. Provjeri poslanu poštu', poslano: 'poslano', greska: 'nije poslano', otkazano: 'otkazano' };
   var ZATVORENO = ['proslo', 'otpalo', 'nije_upit'];
   var KANAL = { email: 'Mail', instagram: 'Instagram', facebook: 'Messenger', whatsapp: 'WhatsApp' };
-  var podaci = null, otvoreni = {}, nacrti = {};
+  var podaci = null, otvoreni = {}, nacrti = {}, fil = { prikazi: 'neodgovoreni', kanal: 'svi' }, leadMed = null, lead28 = null;
   var dana = function (n) { return n === 0 ? 'danas' : n === 1 ? 'prije 1 dan' : 'prije ' + n + ' dana'; };
   var datum = function (iso) { var d = new Date(iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
 
@@ -94,17 +103,30 @@
   }
 
   function crtaj() {
-    var l = podaci.upiti;
+    var svi = podaci.upiti;
+    var sviSad = svi.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; });
+    var brojKanal = function (k) { return (fil.prikazi === 'neodgovoreni' ? sviSad : svi).filter(function (u) { return k === 'svi' || (u.kanal || 'email') === k; }).length; };
+    var tile = function (l, v, s) { return '<div><span class="l">' + l + '</span><span class="v">' + v + '</span>' + (s ? '<span class="s">' + s + '</span>' : '') + '</div>'; };
+    $('#pk').innerHTML = tile('Neodgovoreni', sviSad.length) + tile('Odgovoreni', svi.filter(function (u) { return u.stanje === 'ponuda' || u.stanje === 'u_dogovoru' || u.stanje === 'ceka_uplatu'; }).length) +
+      tile('Potvrđeni', svi.filter(function (u) { return u.stanje === 'potvrdjeno'; }).length) +
+      tile('Prosječno do odgovora', leadMed == null ? '–' : Math.round(leadMed * 10) / 10 + ' h', 'zadnjih 28 dana') +
+      '<div><span class="l">Leadovi, 28 dana</span><span class="v">' + (lead28 == null ? '–' : lead28) + '</span><a class="btn malo" href="/leadovi.html">Leadovi</a></div>';
+    var gumbF = function (k, id, t, tip) { return '<button type="button" class="filtar" aria-pressed="' + (fil[tip] === id) + '" data-f="' + tip + ':' + id + '">' + t + '</button>'; };
+    $('#filtri').innerHTML = '<span class="naslov">Prikaži</span>' + gumbF(0, 'neodgovoreni', 'Neodgovoreni', 'prikazi') + gumbF(0, 'svi', 'Svi', 'prikazi') + '<span class="razmak"></span><span class="naslov">Kanal</span>' +
+      [['svi', 'Svi'], ['email', 'Mail'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['whatsapp', 'WhatsApp']].map(function (x) { return gumbF(0, x[0], x[1] + ' (' + brojKanal(x[0]) + ')', 'kanal'); }).join('');
+    var l = svi.filter(function (u) { return fil.kanal === 'svi' || (u.kanal || 'email') === fil.kanal; });
     var sad = l.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; });
     var otv = l.filter(function (u) { return sad.indexOf(u) < 0 && ZATVORENO.indexOf(u.stanje) < 0; });
     var zat = l.filter(function (u) { return ZATVORENO.indexOf(u.stanje) >= 0; });
     var min = podaci.veza ? Math.round((Date.now() - Date.parse(podaci.veza)) / 60000) : null;
     var veza = $('#veza');
     veza.textContent = min == null ? 'Gmail još nije spojen.' : min > 30 ? 'Gmail se nije javio ' + (min > 120 ? Math.round(min / 60) + ' h' : min + ' min') + '. Podaci mogu biti stari, a poruke ne odlaze.' : 'Gmail provjeren prije ' + min + ' min. Ništa se ne šalje bez klika.';
-    $('#popis').innerHTML = (grupa('Treba napraviti', sad) || '<p class="prazno">Ništa ne čeka.</p>') + grupa('Otvoreno', otv) + grupa('Zatvoreno', zat, true);
+    $('#popis').innerHTML = (grupa('Treba napraviti', sad) || '<p class="prazno">Ništa ne čeka.</p>') + (fil.prikazi === 'svi' ? grupa('Otvoreno', otv) + grupa('Zatvoreno', zat, true) : '');
   }
 
   function ucitaj() {
+    var dan = function (n) { return new Date(Date.now() + n * 86400000).toISOString().slice(0, 10); };
+    P.api('GET', '/api/leadovi?od=' + dan(-28) + '&do=' + dan(0)).then(function (d) { leadMed = d.medijanOdgovoraSati; lead28 = d.leadovi.length; if (podaci) crtaj(); }).catch(function () {});
     return P.api('GET', '/api/upiti').then(function (d) { podaci = d; crtaj(); }).catch(function (e) { $('#popis').innerHTML = '<p class="poruka greska">' + esc(e.message) + '</p>'; });
   }
   function radi(put, tijelo, gumb) {
@@ -118,6 +140,10 @@
     if (n) otvoreni['n' + n] = d.open;
     if (p) otvoreni['p' + p] = d.open;
   }, true);
+  $('#filtri').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return;
+    var p = b.getAttribute('data-f').split(':'); fil[p[0]] = p[1]; crtaj();
+  });
   $('#popis').addEventListener('click', function (e) {
     var g = e.target.closest('button'); if (!g) return;
     var id = g.getAttribute('data-posalji');

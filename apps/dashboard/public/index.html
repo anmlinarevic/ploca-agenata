@@ -282,9 +282,17 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
 .kpi .izvor { font-size: 11.5px; color: var(--ink-soft); }
 .sazetak-uprava { border-left: 3px solid var(--accent); gap: 10px; }
 .sazetak-uprava .tijelo-sazetka { font-size: 15px; line-height: 1.6; max-width: 82ch; white-space: pre-line; color: var(--ink); }
-.uprava-dva { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
-.uprava-stupac { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-@media (max-width: 1100px) { .uprava-dva { grid-template-columns: 1fr; } }
+.uprava-dva { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.uprava-stupac { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); min-width: 0; align-items: start; }
+.tabbar { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -6px; }
+.tabbar .tabb { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 9px 14px; color: var(--ink-mid); cursor: pointer; font-size: 14.5px; font: inherit; }
+.tabbar .tabb[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.ceka-glava { display: grid; grid-template-columns: 104px minmax(0, 1fr) 140px auto; gap: 14px; padding: 6px 0 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+.ceka-glava span:last-child { text-align: right; }
+.stavka-z { grid-template-columns: 104px minmax(0, 1fr) 140px auto; align-items: center; }
+.stavka-z .odjel-t { font-size: 14px; color: var(--ink-mid); }
+.stavka-z .kontrole { justify-content: flex-end; }
+@media (max-width: 760px) { .ceka-glava { display: none; } .stavka-z { grid-template-columns: minmax(0, 1fr); } .stavka-z .kontrole { justify-content: flex-start; } }
 .oznake-z { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .v-odluka { background: var(--accent); color: var(--on-accent); }
 .v-zaTebe, .v-pristup { background: #fbf3e3; color: #85570f; }
@@ -391,12 +399,16 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
 
   <!-- ── Pregled za upravu: stvarne brojke iz Parre, kalendara, skladišta, Mete i agenata ── -->
   <section data-pogled="pregled" aria-label="Pregled">
-    <section class="kartica okvir sazetak-uprava" id="u-sazetak" aria-label="Sažetak za upravu"><p class="prazno">Učitavam…</p></section>
+    <div class="tabbar" id="u-tabovi" role="tablist" aria-label="Brojke"></div>
     <div class="kpi-red sest" id="u-kpi"><p class="prazno">Učitavam…</p></div>
     <div class="uprava-dva">
       <section class="kartica okvir" aria-labelledby="h-u-ceka">
         <div class="okvir-glava"><div><h2 id="h-u-ceka">Čeka tebe</h2><span class="sitno">Odluke agenata, tvoji zadaci i upozorenja. Ništa se ne događa bez tebe.</span></div><span class="chip pozor" id="u-ceka-broj" hidden></span></div>
         <div id="u-ceka"><p class="prazno">Učitavam…</p></div>
+      </section>
+      <section class="kartica okvir" aria-labelledby="h-u-upiti">
+        <div class="okvir-glava"><div><h2 id="h-u-upiti">Neodgovoreni upiti</h2></div><a href="/upiti.html" class="sitno">Svi upiti</a></div>
+        <div id="u-upiti"><p class="prazno">Učitavam…</p></div>
       </section>
       <div class="uprava-stupac">
         <section class="kartica okvir" aria-labelledby="h-u-rad">
@@ -409,6 +421,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
         </section>
       </div>
     </div>
+    <section class="kartica okvir sazetak-uprava" id="u-sazetak" aria-label="Sažetak za upravu"><p class="prazno">Učitavam…</p></section>
     <section class="kartica okvir" aria-labelledby="h-u-lij">
       <div class="okvir-glava"><div><h2 id="h-u-lij">Od mreža do novca</h2><span class="sitno">Upiti su ručni unos dok se ne spoji Gmail. Odaberi razdoblje.</span></div></div>
       <div id="u-razdoblje"></div>
@@ -1117,7 +1130,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
   function odjelAg(id) { return window.PL ? window.PL.odjelAgenta(id) : 'uprava'; }
   function nazivOdjela(id) { return (window.PL && window.PL.NAZIV_ODJELA[id]) || id; }
   function kpiHtml(naziv, broj, opis, izvor, link, pozor) {
-    var ton = /^(Prihod|Naplaćeno)/.test(naziv) ? 'zeleno' : /^Čeka/.test(naziv) ? 'crveno' : /^Ovaj tjedan/.test(naziv) ? 'plavo' : /^(Instagram|Facebook|TikTok)/.test(naziv) ? 'ruza' : /^Skladište/.test(naziv) ? 'jantar' : 'ljubicasto';
+    var ton = /^(Prihod|Naplaćeno)/.test(naziv) ? 'zeleno' : /^(Za naplatu|Čeka uplatu)/.test(naziv) ? 'crveno' : /^(Ovaj tjedan|Upiti|Klikovi)/.test(naziv) ? 'plavo' : /^(Instagram|Facebook|TikTok|Oglasi)/.test(naziv) ? 'ruza' : /^(Skladište|Poslane ponude|Posjeti)/.test(naziv) ? 'jantar' : 'ljubicasto';
     return '<a class="kartica kpi ton-' + ton + (pozor ? ' pozor' : '') + '" href="' + link + '"><span class="naziv">' + esc(naziv) + '</span><span class="broj">' + broj + '</span><span class="opis">' + opis + '</span>' + (izvor ? '<span class="izvor">' + esc(izvor) + '</span>' : '') + '</a>';
   }
 
@@ -1237,9 +1250,10 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
         ? '<button class="btn glavni malo" type="button" data-pristup="rijeseno" data-id="' + esc(x.pristupId) + '">Dao sam pristup</button><button class="btn malo" type="button" data-pristup="odbijeno" data-id="' + esc(x.pristupId) + '">Ne treba</button>'
         : x.akcije && x.akcije.length ? gumbiAkcija(x.akcije, x.akcijaId)
           : x.link ? '<a class="btn malo" href="' + esc(x.link) + '">' + esc(x.gumb || 'Otvori') + '</a>' : '';
-    return '<div class="stavka-z"><div class="tijelo"><div class="oznake-z"><span class="chip v-' + x.vrsta + '">' + VRSTA_Z[x.vrsta] + '</span><span class="chip odjel-oznaka">' + esc(nazivOdjela(x.odjel)) + '</span>' +
-      (x.prioritet === 1 ? '<span class="chip kriticno">hitno</span>' : '') + '</div><b>' + esc(x.naslov) + '</b>' + (x.opis ? '<span class="sitno" style="color:var(--ink-mid);white-space:pre-line">' + esc(x.opis) + '</span>' : '') +
-      '<span class="sitno" style="font-size:12.5px">' + esc(a.naziv || a.ime || '') + (x.kad ? ' · ' + esc(datumKratko(x.kad)) : '') + '</span></div><div class="kontrole">' + gumbi + '</div><p class="poruka" style="grid-column:1/-1;margin:0"></p></div>';
+    return '<div class="stavka-z"><span class="oznake-z"><span class="chip v-' + x.vrsta + '">' + VRSTA_Z[x.vrsta] + '</span>' + (x.prioritet === 1 ? '<span class="chip kriticno">hitno</span>' : '') + '</span>' +
+      '<div class="tijelo"><b>' + esc(x.naslov) + '</b><span class="sitno" style="font-size:12.5px">' + esc(a.naziv || a.ime || '') + (x.kad ? ' · ' + esc(datumKratko(x.kad)) : '') + '</span>' +
+      (x.opis ? '<span class="sitno" style="color:var(--ink-mid);white-space:pre-line">' + esc(x.opis) + '</span>' : '') + '</div>' +
+      '<span class="odjel-t">' + esc(nazivOdjela(x.odjel)) + '</span><div class="kontrole">' + gumbi + '</div><p class="poruka" style="grid-column:1/-1;margin:0"></p></div>';
   }
 
   var lijevakRaz = null, lijevakBrojac = 0;
@@ -1290,7 +1304,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       var mj = MJESEC_NOM[Number(F.ovaj.mjesec.slice(5)) - 1];
       k.push(kpiHtml('Prihod, ' + mj, eur(F.ovaj.prihod), postoHtml(F.promjena, F.promjena == null ? 'prihvaćene ponude s isporukom ovaj mjesec' : 'naspram prošlog mjeseca'), 'Parra · po datumu isporuke', '/financije.html'));
       k.push(kpiHtml('Naplaćeno, ' + mj, eur(F.ovaj.naplaceno), 'od ' + eur(F.ovaj.prihod) + ' s isporukom ovaj mjesec', 'Parra · uplate', '/financije.html'));
-      k.push(kpiHtml('Čeka uplatu', eur(F.cekaUplatu), F.racunaOtvoreno + ' ' + (F.racunaOtvoreno === 1 ? 'račun' : 'računa') + (F.bezRacuna ? ' · ' + F.bezRacuna + ' isporučeno bez računa' : ''), 'Parra · računi', '/financije.html', F.cekaUplatu > 0 || F.bezRacuna > 0));
+      k.push(kpiHtml('Za naplatu', eur(F.cekaUplatu), F.racunaOtvoreno + ' ' + (F.racunaOtvoreno === 1 ? 'račun' : 'računa') + (F.bezRacuna ? ' · ' + F.bezRacuna + ' isporučeno bez računa' : ''), 'Parra · računi', '/financije.html', F.cekaUplatu > 0 || F.bezRacuna > 0));
     } else k.push(kpiHtml('Financije', '–', 'Parra se ne može učitati', '', '/financije.html'));
     if (P) {
       var isp = 0, igr = {}, izr = 0;
@@ -1307,7 +1321,37 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       var naj = najmanjeTkanine(P);
       k.push(kpiHtml('Skladište', String(nisko.length), nisko.length ? 'materijala pri dnu: ' + nisko.slice(0, 2).map(function (a) { return a.naziv; }).join(', ') : naj.a ? 'najmanje tkanine: „' + naj.a.naziv + '”, oko ' + naj.a.slova + ' slova' : 'stanje tkanina još nije upisano', 'Skladište', '/skladiste.html', nisko.some(function (a) { return a.status === 'kriticno'; })));
     }
-    $('#u-kpi').innerHTML = k.join('');
+    var V = S.v3 || {}, ceka0 = stavkeCekaTebe();
+    var sad28 = function (l) { return l; };
+    var neodg = V.upiti ? V.upiti.upiti.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; }) : [];
+    var leadovi = V.lead ? V.lead.leadovi : null;
+    var gr = { osnovne: [], proizvodnja: [], mreze: [], web: [] };
+    gr.osnovne.push(kpiHtml('Čeka tebe', ceka0.length, (V.zak ? V.zak.zakazano.length : 0) + ' zakazano za kasnije', '', '#svi'));
+    if (leadovi) {
+      gr.osnovne.push(kpiHtml('Upiti, 28 dana', leadovi.length, neodg.length + ' bez odgovora', '', '/upiti.html', neodg.length > 0));
+      gr.osnovne.push(kpiHtml('Poslane ponude', leadovi.filter(function (l) { return ['ponuda', 'prihvaceno', 'placeno'].indexOf(l.stadij) >= 0; }).length, 'leadovi s ponudom, 28 dana', '', '/leadovi.html'));
+    }
+    k.forEach(function (h) {
+      if (/class="naziv">(Ovaj tjedan|Skladište|Naplaćeno)/.test(h)) gr.proizvodnja.push(h);
+      else if (/class="naziv">(Instagram|Facebook|TikTok)/.test(h)) gr.mreze.push(h);
+      else gr.osnovne.push(h);
+    });
+    var kamp = V.kamp ? V.kamp.kampanje.filter(function (c) { return ['aktivna', 'pauzirana', 'zavrsena'].indexOf(c.status) >= 0; }) : [];
+    if (V.kamp) gr.osnovne.push(kpiHtml('Oglasi, 28 dana', eur(kamp.reduce(function (z, c) { return z + (c.potroseno || 0); }, 0)),
+      kamp.reduce(function (z, c) { return z + (c.klikovi || 0); }, 0) + ' klikova · ' + kamp.reduce(function (z, c) { return z + (c.poruke || 0); }, 0) + ' razgovora', '', '/kampanje.html'));
+    var w = V.web && V.web.webovi && V.web.webovi[0], m = (w && w.mjere) || {};
+    if (m.gsc) gr.web.push(kpiHtml('Klikovi s Googlea', tockeBr(m.gsc.klikovi), tockeBr(m.gsc.pojavljivanja) + ' pojavljivanja · pozicija ' + (m.gsc.pozicija == null ? '–' : m.gsc.pozicija), 'Search Console, 28 dana', '/web.html'));
+    if (m.ga4) gr.web.push(kpiHtml('Posjeti, 28 dana', tockeBr(m.ga4.posjeti), 'samo uz prihvaćenu analitiku', 'Google Analytics', '/web.html'));
+    if (m.brzina) gr.web.push(kpiHtml('Brzina na mobitelu', m.brzina.ocjena == null ? '–' : m.brzina.ocjena + '/100', m.brzina.lcp ? 'najveći sadržaj ' + esc(m.brzina.lcp) : '', 'PageSpeed', '/web.html'));
+    if (!gr.web.length) gr.web.push('<p class="prazno">Search Console i Analytics još nisu spojeni. Vidi Konekcije.</p>');
+    var TAB = [['osnovne', 'Osnovne brojke'], ['proizvodnja', 'Proizvodnja'], ['mreze', 'Mreže'], ['web', 'Web']], akt = S.ptab || 'osnovne';
+    $('#u-tabovi').innerHTML = TAB.map(function (t) { return '<button type="button" class="tabb" role="tab" data-ptab="' + t[0] + '" aria-selected="' + (t[0] === akt) + '">' + t[1] + '</button>'; }).join('');
+    $('#u-kpi').innerHTML = gr[akt].join('');
+    $('#u-upiti').innerHTML = neodg.length ? '<div class="skrol"><table class="tablica"><thead><tr><th>Primljeno</th><th>Kanal</th><th>Upit</th><th>Termin</th><th></th></tr></thead><tbody>' +
+      neodg.slice(0, 8).map(function (u) {
+        var zadnja = (u.poruke || []).slice(-1)[0];
+        return '<tr><td>' + esc(zadnja ? datumKratko(zadnja.kad) : '') + '</td><td>' + esc(u.kanal) + '</td><td>' + esc(u.predmet || (zadnja && zadnja.tekst) || '') + '</td><td>' + esc(u.termin || '—') + '</td><td style="text-align:right"><a class="btn malo" href="/upiti.html">Odgovori</a></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p class="prazno">Nema upita bez odgovora.</p>';
 
     // čeka tebe
     var ceka = stavkeCekaTebe();
@@ -1317,7 +1361,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       return n ? '<button type="button" class="filtar-gumb" data-ladica="ceka" data-filtar="' + v[0] + '">' + esc(brojStavki(n, v[1], v[2], v[3])) + '</button>' : '';
     }).join('');
     $('#u-ceka').innerHTML = ceka.length
-      ? '<div class="filtar-red" style="margin-bottom:6px">' + sazetakVrsta + '</div><div class="kratki-popis">' + ceka.slice(0, PRVIH).map(stavkaZ).join('') + '</div>' +
+      ? '<div class="filtar-red" style="margin-bottom:6px">' + sazetakVrsta + '</div><div class="ceka-glava"><span>Vrsta</span><span>Zadatak</span><span>Odjel</span><span>Radnja</span></div><div class="kratki-popis">' + ceka.slice(0, PRVIH).map(stavkaZ).join('') + '</div>' +
         (ceka.length > PRVIH ? '<button type="button" class="btn vise" data-ladica="ceka">Prikaži sve (' + ceka.length + ')</button>' : '')
       : '<p class="prazno">Ništa ne čeka tebe.</p>';
 
@@ -1453,7 +1497,12 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     var posl = api('GET', '/api/poslovanje').then(function (d) { S.posl = d; S.poslGreska = false; }).catch(function () { S.poslGreska = true; });
     var mre = api('GET', '/api/mreze').then(function (d) { S.mreze = d; }).catch(function () { S.mreze = null; });
     var fin = api('GET', '/api/financije').then(function (d) { S.fin = d; }).catch(function () { S.fin = null; });
-    return Promise.all([api('GET', '/api/stanje'), posl, mre, fin]).then(function (r) {
+    var dan = function (n) { return new Date(Date.now() + n * 86400000).toISOString().slice(0, 10); };
+    S.v3 = S.v3 || {};
+    var v3 = [['lead', '/api/leadovi?od=' + dan(-28) + '&do=' + dan(0)], ['upiti', '/api/upiti'], ['zak', '/api/zakazano'], ['kamp', '/api/kampanje'], ['web', '/api/webovi']].map(function (x) {
+      return api('GET', x[1]).then(function (d) { S.v3[x[0]] = d; }).catch(function () { S.v3[x[0]] = null; });
+    });
+    return Promise.all([api('GET', '/api/stanje'), posl, mre, fin, Promise.all(v3)]).then(function (r) {
       var d = r[0];
       ['odluke', 'zadaci', 'tjedni', 'mjesecno', 'napredak', 'aktivnost', 'konkurenti', 'pokretanja', 'izvjestaji', 'potrosnja', 'pristupi'].forEach(function (k) { S[k] = d[k]; });
       var t = new Date();
@@ -1468,6 +1517,8 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
 
   document.addEventListener('click', function (e) {
     var t = e.target;
+    var pt = t.closest('[data-ptab]');
+    if (pt) { S.ptab = pt.getAttribute('data-ptab'); renderUprava(); return; }
     var fu = t.closest('[data-filtar-uloge], [data-odjel="marketing"]');
     if (fu) { U.uloga = fu.dataset.filtarUloge || null; renderPregled(); return; }
     var ul = t.closest('[data-uloga]');

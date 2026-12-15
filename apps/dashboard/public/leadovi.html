@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="poslovanje.css">
 <style>
+  .filtri-l { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; }
   .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
   .okvir h2 { font-size: 21px; }
   #status:empty { display: none; }
@@ -51,7 +52,8 @@
     <section class="kartica okvir"><h2>Po izvoru</h2><div id="izvori"></div></section>
     <section class="kartica okvir"><h2>Po kampanji</h2><div id="kampanje"></div></section>
   </div>
-  <section class="kartica okvir"><h2>Svi leadovi</h2><div id="popis"></div></section>
+  <div class="filtri-l" id="filtri-l"></div>
+  <section class="kartica okvir"><h2>Svi leadovi <span class="sitno" id="broj-l" style="float:right;font-weight:400"></span></h2><div id="popis"></div></section>
   <dialog id="d"><div class="dialog-glava"><h2 id="d-naslov"></h2><button class="btn malo" type="button" id="d-zatvori">Zatvori</button></div><div class="dialog-tijelo" id="d-tijelo"></div></dialog>
 </main>
 
@@ -71,7 +73,9 @@
   };
   var STADIJ = { novo: 'Novo', odgovoreno: 'Odgovoreno', ponuda: 'Ponuda', prihvaceno: 'Prihvaćeno', placeno: 'Plaćeno', izgubljen: 'Izgubljen' };
   var RAZLOG = { cijena: 'Cijena', termin: 'Termin', nema_odgovora: 'Nema odgovora', drugi_ponudac: 'Drugi ponuđač', ne_radimo: 'Ne radimo to', ostalo: 'Ostalo' };
-  var zadnje = null;
+  var zadnje = null, zadnjiPodaci = null, fl = { stadij: 'otvoreni', izvor: 'svi' };
+  var OTVORENI = ['novo', 'odgovoreno', 'ponuda', 'prihvaceno'];
+  var vrstaIzvora = function (l) { return l.kampanja_id || /oglas|ads|meta-oglas|google-oglas/i.test(l.izvor || '') ? 'oglasi' : /preporuk/i.test(l.izvor || '') ? 'preporuka' : 'organski'; };
   var opcije = function (m, sel) { return Object.keys(m).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + m[k] + '</option>'; }).join(''); };
   function crtaj(d) {
     var max = Math.max(1, d.lijevak[0].broj);
@@ -79,10 +83,22 @@
       '<p class="sitno">Izgubljeno: ' + d.izgubljeno + ' · Prihod od plaćenih: ' + eur(d.prihod) + ' · Medijan do prvog odgovora: ' + (d.medijanOdgovoraSati == null ? '–' : d.medijanOdgovoraSati + ' h') + '</p>';
     $('#izvori').innerHTML = tablica(['Izvor', 'Leadova', 'Plaćenih', 'Prihod'], d.poIzvoru.map(function (x) { return [esc(x.izvor === '—' ? 'nepoznat' : x.izvor), x.leadova, x.placenih, eur(x.prihod)]; }), 'Još nema leadova.');
     $('#kampanje').innerHTML = tablica(['Kampanja', 'Leadova', 'Plaćenih', 'Potrošeno', 'Prihod'], d.poKampanji.map(function (x) { return [esc(x.naziv || x.kampanja_id), x.leadova, x.placenih, eur(x.trosak), eur(x.prihod)]; }), 'Nema leadova iz kampanja.');
-    $('#popis').innerHTML = tablica(['Lead', 'Kanal', 'Izvor', 'Stadij', 'Iznos', 'Od'], d.leadovi.map(function (l) {
+    zadnjiPodaci = d;
+    var gf = function (tip, id, t) { return '<button type="button" class="filtar" aria-pressed="' + (fl[tip] === id) + '" data-fl="' + tip + ':' + id + '">' + t + '</button>'; };
+    $('#filtri-l').innerHTML = '<span class="sitno">STADIJ</span>' + [['otvoreni', 'Otvoreni'], ['novo', 'Novi'], ['ponuda', 'Ponuda poslana'], ['placeno', 'Plaćeni'], ['izgubljen', 'Izgubljeni'], ['svi', 'Svi']].map(function (x) { return gf('stadij', x[0], x[1]); }).join('') +
+      '<span class="sitno" style="margin-left:14px">IZVOR</span>' + [['svi', 'Svi'], ['oglasi', 'Oglasi'], ['organski', 'Organski'], ['preporuka', 'Preporuka']].map(function (x) { return gf('izvor', x[0], x[1]); }).join('');
+    var prikaz = d.leadovi.filter(function (l) {
+      return (fl.stadij === 'svi' || (fl.stadij === 'otvoreni' ? OTVORENI.indexOf(l.stadij) >= 0 : l.stadij === fl.stadij)) && (fl.izvor === 'svi' || vrstaIzvora(l) === fl.izvor);
+    });
+    $('#broj-l').textContent = prikaz.length;
+    $('#popis').innerHTML = tablica(['Lead', 'Kanal', 'Izvor', 'Stadij', 'Iznos', 'Od'], prikaz.map(function (l) {
       return ['<button class="btn malo" type="button" data-lead="' + l.id + '">' + l.id + '</button>', esc(l.kanal), esc(l.kampanja || l.izvor || '–'), STADIJ[l.stadij] || l.stadij, eur(l.placeno || l.vrijednost), dmg(l.kreirano)];
     }), 'Još nema leadova. Nastaju iz upita, poruka i ručnog unosa.');
   }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-fl]'); if (!b || !zadnjiPodaci) return;
+    var p = b.getAttribute('data-fl').split(':'); fl[p[0]] = p[1]; crtaj(zadnjiPodaci);
+  });
   function ucitaj(r) { if (r && r.od) zadnje = r; var q = zadnje ? '?od=' + zadnje.od + '&do=' + zadnje.do : ''; P.api('GET', '/api/leadovi' + q).then(crtaj).catch(greska); }
   function detalj(id) {
     P.api('GET', '/api/leadovi/' + id).then(function (l) {
