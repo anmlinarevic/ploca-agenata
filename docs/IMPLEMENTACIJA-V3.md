@@ -21,18 +21,8 @@ ništa ne čeka agenta; leadovi bez osobnih podataka; repo je JAVAN (bez tajni i
 - GitHub: fine-grained token samo za repo stranice; agent nema alat za spajanje, spaja samo vlasnik na ploči.
 - Strop oglasa: lifetime_budget na skupu oglasa + provjera na ploči.
 
-## Stanje 2026-12-15 (prekid zbog limita) — ovo vrijedi ispred gornje liste
+## Stanje 2026-12-15 (ovo vrijedi ispred gornje liste)
 
-Gotovo:
-- Pozadina za svih šest faza, svi agenti i prava.
-- Nove stranice: leadovi, kampanje, zakazano, propisi, cjenik, konekcije, izvjestaji; proširen web.html (prijedlozi, više stranica). Provjerena samo JS sintaksa, ne u pregledniku.
-- Učvršćena provjera sadržaja stranice (github.js) i zaključavanje pokretanja kampanje (stupac `pokretanje_od` u 0022).
-- Atribucija na webu: u repozitoriju Tina-Obrt, worktree `.claude/worktrees/piccoliniplay-design-analysis-081511`, NECOMMITANO (js/izvor.js, js/zajednicko.js, script.js, worker/upit.js, politika privatnosti, 12 HTML stranica). Ručno provjereno skriptom; za commit napraviti zasebnu granu i ne uključiti docs/marketing/ploca/.
+Gotovo: pozadina svih faza, agenti i prava, stranice (provjerene u pregledniku s probnim podacima), atribucija na webu (repo Tina-Obrt), testovi (npm run test:v3 i svi stari, uključujući integracijske), probna izgradnja, docs/UPUTE-V3.md.
 
-Ostaje:
-1. Testovi: leadovi, zakazano/obveze, webhook i slanje, github (lažni API preko GITHUB_API, uključiti zaobilaske: `<svg/onload=`, `</script foo>`, `formaction`), kampanje (lažni META_URL, dvostruko pokretanje); npm skripte.
-2. Ažurirati scripts/izvrsitelj-test.mjs (POST /api/zadaci sad sam pokreće, pa /pokreni vraća 409; tjedni lanac ima 4 agenta, mjesečni 10).
-3. Ponovno pokrenuti sve postojeće testove i `wrangler deploy --dry-run` za tri Workera; vizualna provjera stranica; pregled diffa.
-4. docs/UPUTE-V3.md: upute vlasniku korak po korak (hrvatski, svaka PowerShell naredba u svom bloku).
-5. Push i PR u ploca-agenata (repo je JAVAN: provjeriti diff) i zaseban PR u Tina-Obrt. Bez spajanja, deploya i migracija na produkciji.
-6. Obrisati cron 7db83d7f kad je sve gotovo.
+Ostaje vlasniku: docs/UPUTE-V3.md (spajanje PR-ova, migracije, deploy, spajanja). Ništa nije isprobano sa stvarnim GitHub/Meta/GA4 servisima.

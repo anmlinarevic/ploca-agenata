@@ -1,0 +1,286 @@
+# Ploča v3: što trebaš napraviti ti
+
+Sve naredbe idu u PowerShell, iz mape `C:\Users\AnteMlinarevic\ploca-agenata`. Jedna naredba po bloku.
+Ključeve i tokene upisuješ samo ti, u svom terminalu. Ne šalji ih u chat.
+
+**Dio A** (oko 30 minuta) stavlja v3 u rad. **Dio B** su spajanja; svako je neovisno i može čekati.
+
+## Što je provjereno, a što nije
+
+- Provjereno: svi stari i novi testovi na lokalnoj bazi, probna izgradnja sva tri Workera, izgled novih stranica
+  s izmišljenim podacima na računalu i mobitelu.
+- **Nije provjereno sa stvarnim servisima**: GitHub, Meta (poruke, oglasi, konverzije), WhatsApp, GA4 i PageSpeed
+  isprobani su samo s lažnim odgovorima. Prvo spajanje svakog od njih prati i provjeri rezultat u samom servisu.
+- Zadani rokovi obveza (doprinosi 15. u mjesecu, porez po tromjesečju, PO-SD 15. 1., prag 60.000 €) su moja
+  pretpostavka. Provjeri ih s knjigovođom.
+
+---
+
+## Dio A: stavljanje u rad
+
+### A1. Pregledaj i spoji pull requestove
+
+1. Pull request u `ploca-agenata` (ploča). Pregledaj pa **Merge**.
+2. Pull request u `Tina-Obrt` (web stranica: bilježenje izvora upita i dopuna politike privatnosti). Pročitaj tekst
+   politike prije spajanja. Spajanje odmah objavljuje stranicu. Može se spojiti neovisno o ploči.
+
+### A2. Povuci kod
+
+```powershell
+cd C:\Users\AnteMlinarevic\ploca-agenata
+```
+
+```powershell
+git switch main
+```
+
+```powershell
+git pull
+```
+
+```powershell
+npm ci
+```
+
+### A3. Sigurnosna kopija baze
+
+Kopija sadrži osobne podatke iz upita. Sprema se izvan repozitorija (repozitorij je javan). Obriši je kad se
+uvjeriš da sve radi.
+
+```powershell
+npx wrangler d1 export ploca --remote --output "$HOME\ploca-prije-v3.sql" --config apps/mcp/wrangler.jsonc
+```
+
+### A4. Migracije baze
+
+Prvo pogledaj što čeka (očekuje se 0019 do 0022):
+
+```powershell
+npx wrangler d1 migrations list ploca --remote --config apps/mcp/wrangler.jsonc
+```
+
+Ako je popis takav, primijeni:
+
+```powershell
+npx wrangler d1 migrations apply ploca --remote --config apps/mcp/wrangler.jsonc
+```
+
+Migracije samo dodaju tablice i stupce, pa stari kod i dalje radi s novom bazom.
+
+### A5. MCP (mora prvi)
+
+```powershell
+npx wrangler deploy --config apps/mcp/wrangler.jsonc
+```
+
+### A6. Tokeni za nove agente (prije izvršitelja)
+
+Bez ovoga tjedni i mjesečni pregled stanu na prvom novom agentu. Treba ti `TOKEN_PEPPER` (isti kao dosad).
+
+```powershell
+$env:TOKEN_PEPPER = Read-Host "TOKEN_PEPPER"
+```
+
+Proba (izda tokene, provjeri ih i obriše; ništa ne mijenja u postavkama):
+
+```powershell
+node scripts/tokeni-izvrsitelja.mjs piccolini --proba
+```
+
+Ako su svi retci `ok`, izdaj prave:
+
+```powershell
+node scripts/tokeni-izvrsitelja.mjs piccolini
+```
+
+```powershell
+Remove-Item Env:TOKEN_PEPPER
+```
+
+Ostalim postojećim tokenima (npr. za zakazane zadatke) dodaj nove alate. Prva naredba samo pripremi datoteku:
+
+```powershell
+node scripts/prava-agenata.mjs piccolini "$env:TEMP\prava.sql"
+```
+
+```powershell
+npx wrangler d1 execute ploca --remote --config apps/mcp/wrangler.jsonc --file "$env:TEMP\prava.sql"
+```
+
+### A7. Izvršitelj i ploča
+
+```powershell
+npx wrangler deploy --config apps/izvrsitelj/wrangler.jsonc
+```
+
+```powershell
+npx wrangler deploy --config apps/dashboard/wrangler.jsonc
+```
+
+Ako deploy javi da je previše Cron okidača: besplatni plan dopušta 5 po računu, a ploča i izvršitelj sad koriste 4.
+
+### A8. Prva provjera (na ploce.piccoliniplay.hr)
+
+1. **Konekcije**: vidiš što je spojeno. Gmail, Parra i Meta brojke trebaju ostati spojeni.
+2. **Leadovi**: popune se sami iz postojećih upita (prvo otvaranje može potrajati koju sekundu). Provjeri nekoliko
+   stadija i po potrebi ih ispravi.
+3. **Cjenik** → **Uvezi s weba**. Provjeri cijene.
+4. **Propisi i obveze**: za svaki rok koji potvrdiš s knjigovođom klikni **Provjereno**.
+5. **Zadaci**: zadaj jedan mali zadatak bilo kojem agentu. Sad se pokreće odmah, sam.
+
+### A9. Automatika (po želji, troši novac)
+
+Na **Konekcije**:
+
+- **Mjesečni limit** (zadano 20 USD): postavi prije ostalog.
+- **Tjedni i mjesečni pregled agenata**: tjedni ima 4 agenta, mjesečni 10. Nakon prvog tjedna pogledaj potrošnju.
+- **Nacrti odgovora**: agent piše nacrt, a šalješ ti.
+
+---
+
+## Dio B: spajanja
+
+Nakon svakog `secret put` nije potreban novi deploy.
+
+### B1. GitHub (agenti predlažu izmjene stranice i landing stranice)
+
+1. github.com/settings/personal-access-tokens/new
+2. Ime `ploca-agenti`, rok npr. 1 godina (upiši si podsjetnik na ploči, **Zakazano**).
+3. **Repository access** → **Only select repositories** → samo `Tina-Obrt`.
+4. **Permissions** → **Contents**: Read and write; **Pull requests**: Read and write. Ništa drugo.
+5. Kopiraj token i upiši ga na dva mjesta:
+
+```powershell
+npx wrangler secret put GITHUB_TOKEN --config apps/mcp/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put GITHUB_TOKEN --config apps/dashboard/wrangler.jsonc
+```
+
+Token s pravom pisanja tehnički može pisati i izravno u `main`; kod ploče to ne radi. Ako tvoj GitHub plan dopušta
+pravila za privatne repozitorije, dodaj pravilo da izmjene u `main` idu samo kroz pull request (bez obaveznih
+odobrenja).
+
+Proba: **Zadaci** → agent **Razvoj stranice** → „Predloži probnu stranicu /akcija/proba/”. Na stranici **Web** se
+pojavi prijedlog. Otvori ga na GitHubu, pogledaj datoteke, pa **Odbaci**.
+
+### B2. Instagram i Messenger poruke na ploči
+
+1. Smisli dugačak niz za provjeru adrese i upiši ga:
+
+```powershell
+npx wrangler secret put META_VERIFY_TOKEN --config apps/mcp/wrangler.jsonc
+```
+
+2. developers.facebook.com → tvoja aplikacija (ona iz `META-SPAJANJE.md`) → **Postavke** → **Osnovno** → kopiraj
+   **App Secret**:
+
+```powershell
+npx wrangler secret put META_APP_SECRET --config apps/mcp/wrangler.jsonc
+```
+
+3. U aplikaciji dodaj proizvode **Webhooks**, **Messenger** i **Instagram**. Kao adresu upiši
+   `https://ploca-mcp.anmlinarevic.workers.dev/meta/webhook`, a kao Verify Token niz iz koraka 1.
+4. Pretplati stranicu i Instagram račun na polja: `messages`, `messaging_postbacks`, `messaging_referrals`,
+   `message_echoes`.
+5. Za slanje odgovora s ploče: korisniku sustava izdaj **novi token** s dosadašnjim dozvolama i još
+   `pages_messaging`, `instagram_manage_messages`, `pages_manage_metadata`, pa ga upiši:
+
+```powershell
+npx wrangler secret put META_TOKEN --config apps/dashboard/wrangler.jsonc
+```
+
+6. Pošalji si poruku s drugog profila i provjeri da se pojavi pod **Upiti**.
+
+Meta može tražiti objavu aplikacije i **App Review** (Advanced Access) prije nego počnu stizati poruke ljudi koji
+nemaju ulogu u aplikaciji. To iz koda ne mogu provjeriti. Ako tvoja poruka stiže, a tuđa ne, to je razlog.
+Odgovor s ploče Meta dopušta 24 sata od kupčeve zadnje poruke; poslije toga kopiraš tekst i šalješ iz aplikacije.
+
+### B3. WhatsApp (preporučujem preskočiti za sada)
+
+WhatsApp Business Platform može tražiti prebacivanje broja s mobilne aplikacije. **Nemoj prebacivati svoj
+postojeći broj** dok u Metinoj dokumentaciji ne provjeriš „coexistence” za svoj slučaj. Ako ipak spajaš: isti
+webhook, pretplata na `messages`, i token na ploču:
+
+```powershell
+npx wrangler secret put WHATSAPP_TOKEN --config apps/dashboard/wrangler.jsonc
+```
+
+### B4. Meta oglasi
+
+Ploča ništa ne pokreće bez tvog klika: prvo **Odobri strop**, pa **Pokreni**.
+
+1. U Meta Business postavkama: oglasni račun s tvojom karticom (dodaješ je ti), dodijeljen korisniku sustava, i
+   token s dozvolama `ads_management`, `ads_read`, `business_management`, `pages_manage_ads`.
+2. Upiši redom (broj računa bez `act_`, id Facebook stranice, naziv platitelja za EU, npr. `Piccolini Play, obrt za usluge`):
+
+```powershell
+npx wrangler secret put META_ADS_TOKEN --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put META_OGLASNI_RACUN --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put META_STRANICA_OGLASA --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler secret put META_DSA --config apps/dashboard/wrangler.jsonc
+```
+
+3. Po želji: `META_IG_OGLASA` (id Instagram računa) i `META_PIXEL_ID` (za javljanje plaćenih narudžbi), istom
+   naredbom s tim imenom.
+4. **Prva kampanja neka bude mala** (npr. strop 10 €). Nakon **Pokreni** otvori Ads Manager i provjeri proračun,
+   datume, publiku i tekst. Tek tada vjeruj većim iznosima. Postavi i limit potrošnje na samom oglasnom računu.
+
+### B5. Google Analytics 4
+
+1. U istom Google Cloud projektu kao za Search Console (`GSC-SPAJANJE.md`): **APIs & Services** → **Library** →
+   **Google Analytics Data API** → **Enable**.
+2. analytics.google.com → **Admin** → **Property access management** → dodaj e-mail servisnog računa kao **Viewer**.
+3. **Admin** → **Property settings**: kopiraj **Property ID** (broj).
+4. Na ploči: **Web** → **Dodaj ili uredi stranicu** → domena `piccoliniplay.hr`, GA4 id → **Spremi** → **Osvježi**.
+5. U GA4 označi događaj `upit_poslan` kao **key event**, da se vidi koji izvor donosi upite.
+
+### B6. PageSpeed (neobavezno)
+
+Radi i bez ključa. Ako se na stranici Web pojavi greška o ograničenju, u Google Cloudu uključi **PageSpeed Insights
+API**, napravi API ključ ograničen na taj API i upiši ga:
+
+```powershell
+npx wrangler secret put PSI_KLJUC --config apps/dashboard/wrangler.jsonc
+```
+
+### B7. Google Ads konverzije (ručno)
+
+**Kampanje** → **Google konverzije (CSV)** → u Google Adsu uvezi pod Goals → Conversions → Uploads. Naziv
+konverzije mora biti `Uplata`.
+
+---
+
+## Ako nešto pođe po zlu
+
+Vrati prethodnu verziju Workera (baza ostaje, stari kod radi s njom):
+
+```powershell
+npx wrangler rollback --config apps/dashboard/wrangler.jsonc
+```
+
+```powershell
+npx wrangler rollback --config apps/izvrsitelj/wrangler.jsonc
+```
+
+```powershell
+npx wrangler rollback --config apps/mcp/wrangler.jsonc
+```
+
+Oglase možeš u svakom trenutku zaustaviti u Meta Ads Manageru. Automatiku isključuješ na **Konekcije**.
+
+## Što je namjerno izvan opsega
+
+- Slanje poruka, spajanje izmjena stranice, odobravanje i pokretanje kampanja agenti ne mogu; to radiš ti.
+- Agent za financije ne može micati novac.
+- Objave i dalje odobravaš na stranici **Objave**, kao dosad.
