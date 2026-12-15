@@ -111,7 +111,7 @@
     if (nad && nad.firstChild && nad.firstChild.nodeType === 3 && !nad.getAttribute('data-n')) { nad.firstChild.nodeValue = stranica[1] + ' · '; nad.setAttribute('data-n', '1'); }
     h1.setAttribute('data-izvorni', h1.textContent); h1.textContent = od.naziv;
     var host = h1.parentNode;
-    var p = document.createElement('p'); p.id = 'opis-odjela'; p.className = 'opis-odjela'; p.textContent = od.opis; host.appendChild(p);
+    var p = document.createElement('p'); p.id = 'opis-odjela'; p.className = 'opis-odjela'; var mo = document.querySelector('meta[name="opis-stranice"]'); p.textContent = mo ? mo.content : od.opis; host.appendChild(p);
     var omot = document.querySelector('.zaglavlje .omot');
     var t = document.createElement('div'); t.id = 'kartice-odjela'; t.className = 'tabbar'; t.setAttribute('role', 'tablist');
     t.innerHTML = od.s.map(function (x) { return '<a class="tabb" role="tab" href="' + x[2] + '" aria-selected="' + (x[0] === a) + '">' + x[1] + '</a>'; }).join('');

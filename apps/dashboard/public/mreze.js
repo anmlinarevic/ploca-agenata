@@ -16,7 +16,7 @@
   var VRSTA = { reel: 'Reel', video: 'Video', slika: 'Fotografija', album: 'Album', objava: 'Objava' };
   var DAN_KRATKO = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 
-  var S = { upit: '', mjera: 'pregledi', tab: 'sve', racun: { facebook: 'sve', instagram: 'sve', tiktok: 'sve' }, dodaj: null, uklanjanje: null, odspajanje: false, racuni: [], podaci: null, ucitano: false, greska: null };
+  var S = { upit: '', kutija: null, mjera: 'pregledi', tab: 'sve', racun: { facebook: 'sve', instagram: 'sve', tiktok: 'sve' }, dodaj: null, uklanjanje: null, odspajanje: false, racuni: [], podaci: null, ucitano: false, greska: null };
 
   /* ---- pomoćno ---- */
   function n(v) { return v == null ? '–' : tocke(v); }
@@ -81,19 +81,17 @@
     }).join('');
   }
   function crtajTraku() {
-    var el = $('#traka'), m = S.tab;
-    if (ORD.indexOf(m) < 0) { el.hidden = true; el.innerHTML = ''; return; }
-    var rs = racuniMreze(m), sel = izabran(m), h = '<span class="lbl">Računi</span>';
-    if (rs.length > 1) h += '<button class="f" type="button" data-racun="sve" aria-pressed="' + (sel === 'sve') + '">Svi računi (' + rs.length + ')</button>';
-    h += rs.map(function (r) { return '<button class="f" type="button" data-racun="' + esc(r.id) + '" aria-pressed="' + (sel && sel !== 'sve' && sel.id === r.id) + '">' + esc(r.naziv) + ' ' + uslugaChip(r) + '</button>'; }).join('');
-    h += '<button class="btn malo" type="button" data-dodaj="' + m + '" aria-expanded="' + (S.dodaj === m) + '">+ Dodaj račun</button>';
-    el.innerHTML = h; el.hidden = false;
+    var el = $('#traka'), sel = ORD.indexOf(S.tab) >= 0 ? izabran(S.tab) : null;
+    if (!sel || sel === 'sve') { el.hidden = true; el.innerHTML = ''; return; }
+    el.innerHTML = '<button class="btn malo" type="button" data-nazad="1">← Sve mreže</button><span class="plbl" style="margin-left:12px">Račun</span>' +
+      ORD.map(function (m) { return racuniMreze(m).map(function (r) { return '<button class="pchip" type="button" data-otvori="' + esc(r.id) + '" aria-pressed="' + (r.id === sel.id) + '">' + MREZE[m] + ' · ' + esc(r.naziv) + '</button>'; }).join(''); }).join('');
+    el.hidden = false;
   }
 
   /* ---- dodavanje računa ---- */
   function panelDodaj() {
     var m = S.dodaj;
-    if (!m || m !== S.tab) return '';
+    if (!m) return '';
     var ime = MREZE[m], uvod, polje, gumb, koraci, pomoc = m === 'tiktok' ? '' : pomocId(m === 'instagram');
     if (m === 'facebook') {
       uvod = 'Ploča čita samo stranice koje su u Meta Business Suiteu dodijeljene korisniku sustava (istom kojem pripada token). Ako stranica tamo još nije dodijeljena, osvježavanje će javiti grešku.';
@@ -145,7 +143,7 @@
       : '<button class="btn malo" type="button" data-tiktok-odspoji="1">Odspoji TikTok</button>';
     return '<section class="kartica najava"><div><span class="nadnaslov" style="font-size:12.5px">TikTok · samo čitanje</span><h2>' + (t.greska ? 'TikTok ima grešku' : 'TikTok je spojen') + '</h2>' +
       '<p class="sitno" style="margin:0">' + tekst + '</p>' + (t.greska ? crveno(esc(t.greska)) : (!jedan ? greske.map(function (r) { return crveno(esc(r.naziv) + ': ' + esc(r.greska)); }).join('') : '')) + bezKljuca + '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px;flex:0 1 auto;align-items:flex-start"><button class="btn' + (pon ? '' : ' glavni') + '" type="button" data-osvjezi="">Osvježi TikTok</button>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;flex:0 1 auto;align-items:flex-start"><button class="btn' + (pon ? '' : ' glavni') + '" type="button" data-osvjezi-tt="1">Osvježi TikTok</button>' +
       (pon ? '<button class="btn glavni" type="button" data-tiktok-spoji="1">Spoji ponovno</button>' : '') +
       (jedan ? '<a class="btn malo" href="/objave.html#tiktok:' + esc(jedan.id) + '">Objave ovog računa</a>' : '') + odspoji + '</div></section>';
   }
@@ -226,19 +224,91 @@
     return '<div class="tablica-omot"><table class="racuni">' + ZAGLAVLJE + '<tbody>' + redovi + '</tbody></table></div>';
   }
 
+  /* ---- Pregled mreža (izgled prema prototipu): kartica po mreži, četiri kutije, detalji, zaključci ---- */
+  var TON = { facebook: 'mr-facebook', instagram: 'mr-instagram', tiktok: 'mr-tiktok' };
+  function razlHtml(p) { if (p == null) return ''; var c = Math.abs(p) < 1 ? 'isto' : p > 0 ? 'gore' : 'dolje'; return '<span class="razl ' + c + '">' + (p > 0 ? '▲ +' : p < 0 ? '▼ ' : '') + String(Math.round(p)) + '%</span>'; }
+  function postoPr(a, b) { return b ? (a - b) / b * 100 : null; }
+  function sazetakMreze(m) {
+    var tt = m === 'tiktok', o = { d: 0, dp: 0, dpOk: true, imaD: false, i: 0, pr: 0, rast: 0, imaRast: false, ob: 0, imaRz: false, racuna: 0 };
+    racuniMreze(m).forEach(function (r) {
+      var d = podaciRacuna(r.id), c = d && d.podaci, rz = d && d.razdoblje; if (!c) return;
+      o.racuna++; o.pr += c.pratitelji || 0; if (c.pratiteljiRast != null) { o.rast += c.pratiteljiRast; o.imaRast = true; }
+      if (rz && rz.pregledi) {
+        o.imaRz = true;
+        var mj = tt ? rz.pregledi : rz.doseg;
+        if (mj.vrijednost != null) { o.imaD = true; o.d += mj.vrijednost; if (mj.prethodno != null) o.dp += mj.prethodno; else o.dpOk = false; }
+        o.i += rz.interakcije || 0; o.ob += rz.objaveBroj || 0;
+      } else if (c.doseg28 != null || c.pregledi28 != null) { o.imaD = true; o.d += (tt ? c.pregledi28 : c.doseg28) || 0; o.dpOk = false; o.ob += c.ukupnoObjava || 0; }
+    });
+    return o;
+  }
+  function sumSerija(m) {
+    var tt = m === 'tiktok', mj = tt ? 'pregledi' : 'doseg', mapa = {};
+    racuniMreze(m).forEach(function (r) { var d = podaciRacuna(r.id), rz = d && d.razdoblje; if (rz) rz.serija.forEach(function (x) { if (x[mj] != null) mapa[x.datum] = (mapa[x.datum] || 0) + x[mj]; }); });
+    return Object.keys(mapa).sort().map(function (k) { return { datum: k, v: mapa[k] }; });
+  }
+  function linijaSvg(vr, oz) {
+    var W = 640, H = 190, L = 44, R = 10, T = 12, B = 26, mx = Math.max.apply(null, vr) * 1.1 || 1;
+    var korak = mx >= 400 ? 100 : mx >= 40 ? 10 : 1, tk = [0, 0.5, 1].map(function (f) { return Math.round(mx * f / korak) * korak; });
+    var x = function (i) { return L + i * (W - L - R) / Math.max(1, vr.length - 1); }, y = function (v) { return T + (H - T - B) * (1 - v / mx); };
+    var pts = vr.map(function (v, i) { return x(i).toFixed(1) + ',' + y(v).toFixed(1); }).join(' '), last = vr.length - 1, mid = Math.floor(last / 2);
+    var g = tk.map(function (t) { return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="#e4dfd9"/><text x="' + (L - 6) + '" y="' + (y(t) + 4) + '" text-anchor="end" font-size="11" fill="#6b6573">' + tocke(t) + '</text>'; }).join('');
+    var os = [[0, oz[0]], [mid, oz[mid]], [last, oz[last]]].map(function (a, i) { return '<text x="' + x(a[0]) + '" y="' + (H - 6) + '" text-anchor="' + (i === 0 ? 'start' : i === 2 ? 'end' : 'middle') + '" font-size="11" fill="#6b6573">' + a[1] + '</text>'; }).join('');
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Kretanje po razdoblju">' + g + '<polygon points="' + L + ',' + y(0) + ' ' + pts + ' ' + x(last) + ',' + y(0) + '" fill="#3a3540" fill-opacity=".08"/><polyline points="' + pts + '" fill="none" stroke="#3a3540" stroke-width="2" stroke-linejoin="round"/><circle cx="' + x(last) + '" cy="' + y(vr[last]) + '" r="4" fill="#3a3540"/>' + os + '</svg>';
+  }
+  function tablicaPm(glava, redovi) {
+    return '<div class="pm-tabl"><table><thead><tr>' + glava.map(function (g) { return '<th' + (g.charAt(0) === '>' ? ' class="d">' + g.slice(1) : '>' + g) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (glava[i].charAt(0) === '>' ? ' class="d"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function detaljKutije(m, k) {
+    var tt = m === 'tiktok', rs = racuniMreze(m), red = function (r, f) { var d = podaciRacuna(r.id); return f(r, d && d.podaci, d && d.razdoblje); };
+    if (k === 'doseg') {
+      var ser = sumSerija(m), vr = ser.map(function (x) { return x.v; }), oz = ser.map(function (x) { return P.datum(x.datum); });
+      if (vr.length > 100) { var tj = [], ot = []; for (var i = 0; i + 6 < vr.length; i += 7) { tj.push(Math.round(vr.slice(i, i + 7).reduce(function (a, b) { return a + b; }, 0) / 7)); ot.push(oz[i]); } vr = tj; oz = ot; }
+      var tablica2 = tablicaPm(['Račun', '>' + (tt ? 'Pregledi' : 'Doseg'), '>Prethodno', '>Promjena'], rs.map(function (r) {
+        return red(r, function (r2, c, rz) { var mj = rz && (tt ? rz.pregledi : rz.doseg); return [esc(r2.naziv), mj && mj.vrijednost != null ? tocke(mj.vrijednost) : '–', mj && mj.prethodno != null ? tocke(mj.prethodno) : '–', mj ? razlHtml(mj.promjena) || '–' : '–']; });
+      }));
+      return (vr.length > 1 ? linijaSvg(vr, oz) : '<p class="sitno">Za ovo razdoblje još nema dnevnih brojki.</p>') + tablica2;
+    }
+    if (k === 'inter') return tablicaPm(['Račun', '>Interakcije u razdoblju'], rs.map(function (r) { return red(r, function (r2, c, rz) { return [esc(r2.naziv), rz ? tocke(rz.interakcije || 0) : '–']; }); })) + '<p class="sitno">Lajkovi, komentari, spremanja i dijeljenja na objavama iz razdoblja.</p>';
+    if (k === 'prat') return tablicaPm(['Račun', '>Pratitelji', '>Rast'], rs.map(function (r) { return red(r, function (r2, c) { return [esc(r2.naziv), c ? n(c.pratitelji) : '–', c && c.pratiteljiRast != null ? '<span class="razl ' + (c.pratiteljiRast >= 0 ? 'gore' : 'dolje') + '">' + (c.pratiteljiRast >= 0 ? '▲ +' : '▼ ') + tocke(c.pratiteljiRast) + '</span>' : '–']; }); }));
+    if (k === 'obj') {
+      var sve = [];
+      rs.forEach(function (r) { var d = podaciRacuna(r.id), rz = d && d.razdoblje; ((rz && rz.objave) || (d && d.podaci && d.podaci.objave) || []).forEach(function (o) { sve.push({ r: r, o: o }); }); });
+      sve.sort(function (a, b) { return a.o.objavljeno < b.o.objavljeno ? 1 : -1; });
+      return '<p class="sitno">Zadnje objave</p>' + tablicaPm(['Datum', 'Račun', 'Objava', '>Pregledi'], sve.slice(0, 8).map(function (x) { return [datumHr(x.o.objavljeno), esc(x.r.naziv), esc(x.o.opis || VRSTA[x.o.vrsta] || 'Objava'), n(x.o.pregledi)]; }));
+    }
+    return '';
+  }
+  function mrezaKartica(m) {
+    var rs = racuniMreze(m); if (!rs.length) return '';
+    var o = sazetakMreze(m), tt = m === 'tiktok', otv = S.kutija, kl = function (k) { return m + ':' + k; };
+    var izbor = '<div class="pchips"><span class="plbl">Detalji računa</span>' + rs.map(function (r) { return '<button type="button" class="pchip" data-otvori="' + esc(r.id) + '">' + esc(r.naziv) + ' →</button>'; }).join('') + '</div>';
+    var bez = !o.racuna, ttNote = tt && !(S.podaci && S.podaci.tiktok && S.podaci.tiktok.zadnjeUspjesno) && !rs.some(function (r) { return r.zadnjeUspjesno; }) ? '<p class="sitno">TikTok još nije spojen: brojke stižu kad se spoji (dolje, u „Računi i spajanje”).</p>' : '';
+    var kutija = function (k, naziv, v, usp) { return '<button type="button" class="mbox" data-kutija="' + kl(k) + '" aria-expanded="' + (otv === kl(k)) + '"><span class="l">' + naziv + '</span><span class="v">' + v + '</span>' + (usp || '') + '</button>'; };
+    var dPostotak = o.imaD && o.dpOk ? razlHtml(postoPr(o.d, o.dp)) : '';
+    var kutije = '<div class="mkpi">' +
+      kutija('doseg', tt ? 'Pregledi' : 'Doseg', bez || !o.imaD ? '–' : tocke(o.d), dPostotak) +
+      kutija('inter', 'Interakcije', bez || !o.imaRz ? '–' : tocke(o.i), '') +
+      kutija('prat', 'Pratitelji', bez ? '–' : tocke(o.pr), o.imaRast ? '<span class="razl ' + (o.rast >= 0 ? 'gore' : 'dolje') + '">' + (o.rast >= 0 ? '▲ +' : '▼ ') + tocke(o.rast) + '</span>' : '') +
+      kutija('obj', 'Objave', bez || !o.imaRz ? '–' : tocke(o.ob), '') + '</div>';
+    var det = otv && otv.indexOf(m + ':') === 0 ? detaljKutije(m, otv.split(':')[1]) : '';
+    return '<section class="pm-kartica ' + TON[m] + '"><header><h2>' + MREZE[m] + '</h2><span class="sitno">' + rs.map(function (r) { return esc(r.naziv); }).join(' · ') + '</span></header>' + ttNote + izbor + kutije + det + '</section>';
+  }
+  function zakljuciPm() {
+    var red = [];
+    S.racuni.forEach(function (r) { var d = podaciRacuna(r.id), c = d && d.podaci; if (c && c.uvidi) c.uvidi.slice(0, 2).forEach(function (u) { red.push('<li><b>' + esc(r.naziv) + ':</b> ' + esc(u.tekst) + '</li>'); }); });
+    return '<section class="pm-kartica"><header><h2>Što se vidi iz brojki</h2></header>' + (red.length ? '<ul class="zakljucci">' + red.slice(0, 6).join('') + '</ul>' : '<p class="sitno">Još premalo objava s brojkama za usporedbu. Zaključci se pojave kad ploča ima barem 10 objava po računu.</p>') + '</section>';
+  }
+  function upravljanjePm() {
+    var h = '<details class="pm-kartica pm-upr"' + (S.dodaj ? ' open' : '') + '><summary>Računi i spajanje</summary><div class="pm-upr-t">' +
+      '<div class="akcije-racuna"><button class="btn" type="button" data-osvjezi="">Osvježi brojke</button>' + ORD.map(function (m) { return '<button class="btn malo" type="button" data-dodaj="' + m + '" aria-expanded="' + (S.dodaj === m) + '">+ ' + MREZE[m] + ' račun</button>'; }).join('') + '</div>' + panelDodaj() +
+      (S.podaci && S.podaci.tiktok ? tiktokStatus(racuniMreze('tiktok'), 'sve') : '') + tablica(S.racuni, true) + '</div></details>';
+    return h;
+  }
   function sveMreze() {
-    var rs = S.racuni;
-    if (!rs.length) return '<section class="kartica okvir"><h2>Još nema računa</h2><p class="sitno">Odaberite mrežu iznad i dodajte prvi račun.</p></section>';
-    var pod = rs.map(function (r) { var d = podaciRacuna(r.id); return d && d.podaci ? { r: r, c: d.podaci, rz: d.razdoblje || null } : null; }).filter(Boolean);
-    var sumP = 0, sumV = 0, sumR = 0, imaR = false, imaRz = pod.some(function (x) { return x.rz; });
-    pod.forEach(function (x) { sumP += x.c.pratitelji || 0; sumV += imaRz ? (x.rz && x.rz.pregledi.vrijednost) || 0 : x.c.pregledi28 || 0; if (x.c.pratiteljiRast != null) { sumR += x.c.pratiteljiRast; imaR = true; } });
-    var kpi = [
-      ['Pratitelji, zbroj', pod.length ? tocke(sumP) : '–', imaR ? '<span class="' + (sumR >= 0 ? 'rast' : 'pad') + '">' + (sumR >= 0 ? '+' : '−') + tocke(Math.abs(sumR)) + '</span> od prvog osvježavanja' : 'rast se broji od prvog osvježavanja'],
-      [imaRz ? 'Pregledi' : 'Pregledi, 28 dana', pod.length ? tocke(sumV) : '–', 'zbroj računa za odabrano razdoblje; svaka mreža broji preglede po svom'],
-      ['Računi', String(rs.length), ORD.map(function (m) { var k = racuniMreze(m).length; return k ? MREZE[m] + ' ' + k : null; }).filter(Boolean).join(' · ')]
-    ];
-    return '<div class="kpi-red">' + kpi.map(function (k) { return '<div class="kartica kpi"><span class="naziv">' + k[0] + '</span><span class="broj">' + k[1] + '</span><span class="opis">' + k[2] + '</span></div>'; }).join('') + '</div>' +
-      '<section class="kartica okvir"><div><h2>Računi po mrežama</h2><span class="sitno" style="font-size:13px">Klik na račun otvara njegove brojke. Doseg se ne zbraja među računima jer se ista osoba može pojaviti na više njih.</span></div>' + tablica(rs, true) + '</section>';
+    if (!S.racuni.length) return '<section class="pm-kartica"><h2>Još nema računa</h2><p class="sitno">Dodajte prvi račun u dijelu „Računi i spajanje”.</p></section>' + upravljanjePm();
+    return ORD.map(mrezaKartica).join('') + zakljuciPm() + upravljanjePm();
   }
 
   /* ---- graf kroz vrijeme (pregledi ili doseg po danu; za dulja razdoblja po tjednu) ---- */
@@ -372,11 +442,12 @@
   function crtaj() {
     GRAF = null;
     crtajTabove(); crtajTraku(); infoRazdoblja();
-    $('#dodaj-mjesto').innerHTML = panelDodaj();
+    var uRacunu = ORD.indexOf(S.tab) >= 0 && izabran(S.tab) && izabran(S.tab) !== 'sve';
+    $('#dodaj-mjesto').innerHTML = uRacunu ? panelDodaj() : '';
     if (S.greska) { $('#status-mjesto').innerHTML = ''; $('#sadrzaj').innerHTML = '<p class="poruka greska">' + esc(S.greska) + '</p>'; return; }
     if (!S.ucitano) { $('#sadrzaj').innerHTML = '<p class="prazno">Učitavam…</p>'; return; }
-    $('#status-mjesto').innerHTML = statusKartica();
-    $('#sadrzaj').innerHTML = S.tab === 'sve' ? sveMreze() : mrezaSadrzaj();
+    $('#status-mjesto').innerHTML = uRacunu ? statusKartica() : '';
+    $('#sadrzaj').innerHTML = uRacunu ? mrezaSadrzaj() : sveMreze();
     veziGraf();
   }
 
@@ -384,6 +455,8 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var d = b.dataset;
+    if (d.nazad) { S.tab = 'sve'; S.kutija = null; S.dodaj = null; S.uklanjanje = null; poruka(''); hashAzuriraj(); crtaj(); window.scrollTo({ top: 0 }); return; }
+    if (d.kutija) { S.kutija = S.kutija === d.kutija ? null : d.kutija; crtaj(); return; }
     if (d.tab) { S.tab = d.tab; S.dodaj = null; S.uklanjanje = null; poruka(''); hashAzuriraj(); crtaj(); return; }
     if (d.racun) { S.racun[S.tab] = d.racun; S.uklanjanje = null; hashAzuriraj(); crtaj(); return; }
     if (d.otvori) { var r = racunPo(d.otvori); if (r) { S.tab = r.mreza; S.racun[r.mreza] = r.id; hashAzuriraj(); crtaj(); window.scrollTo({ top: 0 }); } return; }
@@ -411,14 +484,14 @@
         .catch(function (err) { b.disabled = false; poruka(err.message, 'greska'); });
       return;
     }
-    if (d.osvjezi !== undefined && S.tab === 'tiktok') {
+    if (d.osvjeziTt !== undefined || (d.osvjezi !== undefined && S.tab === 'tiktok')) {
       b.disabled = true; poruka('Čitam TikTok…');
       P.api('POST', '/api/tiktok/osvjezi', {}).then(function (r) { poruka('Objava: ' + r.objava + ', dana s brojkama: ' + r.dana + '.', 'ok'); return ucitaj(); })
         .catch(function (err) { poruka(err.message, 'greska'); return ucitaj(); });
       return;
     }
     if (d.osvjezi !== undefined) {
-      b.disabled = true; poruka('Čitam ' + (d.osvjezi ? 'račun' : MREZE[S.tab]) + '…');
+      b.disabled = true; poruka('Čitam ' + (d.osvjezi ? 'račun' : (MREZE[S.tab] || 'mreže')) + '…');
       P.api('POST', '/api/meta/osvjezi', d.osvjezi ? { racun: d.osvjezi } : {}).then(function (r) { poruka('Objava: ' + r.objava + ', osvježenih brojki: ' + r.uvida + '.', 'ok'); return ucitaj(); })
         .catch(function (err) { poruka(err.message, 'greska'); return ucitaj(); });
     }

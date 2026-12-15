@@ -309,3 +309,5 @@ html.ima-bocnu body .zaglavlje .omot:has(.tabbar) { padding-bottom: 0; }
 .kpi.ton-zeleno { --ton: #2f6a4c; --ton-soft: #e8f3ed; } .kpi.ton-crveno { --ton: #a0452f; --ton-soft: #f9ece7; } .kpi.ton-plavo { --ton: #2f5f8f; --ton-soft: #eaf2f9; }
 .kpi.ton-ruza { --ton: #a33a6b; --ton-soft: #f8ecf2; } .kpi.ton-jantar { --ton: #8a5a00; --ton-soft: #fbf1da; } .kpi.ton-ljubicasto { --ton: #5b4a82; --ton-soft: #f0edf8; }
 .kpi[class*="ton-"] { background: var(--ton-soft); border-top: 4px solid var(--ton); } .kpi[class*="ton-"] .broj { color: var(--ton); }
+
+html.ima-bocnu body .zaglavlje .nadnaslov { display: none; }

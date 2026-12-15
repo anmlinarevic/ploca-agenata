@@ -558,6 +558,7 @@ async function brojkeRazdoblja(db, tenant, racuni, r, objave) {
     return [rac.id, {
       pregledi: mjera('pregledi'), doseg: mjera('doseg'), serija: [...serija.values()].sort((a, b) => (a.datum < b.datum ? -1 : 1)),
       pokriveno: mjera('pregledi').dana, objaveBroj: odlomak.length,
+      interakcije: odlomak.reduce((a, o) => a + (o.lajkovi || 0) + (o.komentari || 0) + (o.spremanja || 0) + (o.dijeljenja || 0), 0),
       objave: odlomak.sort((a, b) => (a.objavljeno < b.objavljeno ? 1 : -1)).slice(0, 100).map((o) => ({ id: o.id, vrsta: o.vrsta, objavljeno: o.objavljeno, opis: o.opis, poveznica: o.poveznica, pregledi: o.pregledi, doseg: o.doseg, spremanja: o.spremanja })),
     }];
   }));
