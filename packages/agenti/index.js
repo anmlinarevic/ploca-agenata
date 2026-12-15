@@ -44,6 +44,6 @@ export const AGENTI = {
 
 /** Pregledi: redoslijed agenata (svaki sljedeći se pokreće kad prethodni uspije). Oglase vodi voditelj marketinga. */
 export const LANCI = {
-  tjedni: ['konkurencija', 'analiticar', 'marketing', 'koordinator'],
+  tjedni: ['konkurencija', 'analiticar', 'oglasi', 'marketing', 'koordinator'],
   mjesecni: ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'trendovi', 'marketing', 'financije', 'propisi', 'koordinator'],
 };

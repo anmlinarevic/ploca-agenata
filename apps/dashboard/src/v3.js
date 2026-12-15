@@ -4,7 +4,7 @@ import { pregledZakazanog, pregledObveza, urediObvezu, zakazi, otkaziZakazano } 
 import { pregledWebova, spremiWeb, osvjeziWebove } from '../../../packages/poslovanje/webstranice.js';
 import { spojiPr, vratiPr, sinkronizirajPr, githubPodesen } from '../../../packages/poslovanje/github.js';
 import { pregledCjenika, spremiStavku, uvezi, zadatakObjave, parraCsv } from '../../../packages/poslovanje/cjenik.js';
-import { pregledKampanja, predloziKampanju, odluciKampanju, pokreniKampanju, pauzirajKampanju, osvjeziKampanje, javiKonverzije, googleCsv, oglasiPodeseni } from '../../../packages/poslovanje/kampanje.js';
+import { postaviBudzet, zaustaviSve, odluciZahtjev, rucniRezultati, vodiKampanje, pregledKampanja, predloziKampanju, odluciKampanju, pokreniKampanju, pauzirajKampanju, osvjeziKampanje, javiKonverzije, googleCsv, oglasiPodeseni } from '../../../packages/poslovanje/kampanje.js';
 import { zadnjiPregledi, pregledKonkurencije, postaviStanje, dodajKonkurenta, VRSTE as VRSTE_PREGLEDA } from '../../../packages/poslovanje/pregledi.js';
 import { citajUpute, spremiUputu } from '../../../packages/poslovanje/upute.js';
 import { obrisiStare } from '../../../packages/poslovanje/upiti.js';
@@ -141,6 +141,21 @@ export async function apiV3(request, env, u, tenant, putanja, body, h) {
     }
     return json({ ok: true });
   }
+  if (m === 'POST' && putanja === '/api/oglasi/budzet') {
+    const x = await postaviBudzet(env, tenant, body || {});
+    await env.DB.batch([audit(env, u, tenant, 'oglasni_budzet', 'oglasni_budzet', tenant, x.prije, x.poslije)]);
+    return json({ ok: true, ...x.poslije });
+  }
+  if (m === 'POST' && putanja === '/api/oglasi/zaustavi') {
+    const x = await zaustaviSve(env, tenant);
+    await zapis('oglasi_zaustavljeni', 'kampanje', tenant, x);
+    return json({ ok: true, ...x });
+  }
+  if (m === 'POST' && (r = /^\/api\/kampanje\/([\w-]+)\/(zahtjev|rucno)$/.exec(putanja))) {
+    if (r[2] === 'zahtjev') { await odluciZahtjev(env, tenant, r[1], !!body?.prihvati); await zapis(body?.prihvati ? 'kampanja_zahtjev_prihvacen' : 'kampanja_zahtjev_odbacen', 'kampanje', r[1], null); }
+    else { await rucniRezultati(env, tenant, r[1], body || {}); await zapis('kampanja_rucni_rezultati', 'kampanje', r[1], { status: body?.status, potroseno: body?.potroseno }); }
+    return json({ ok: true });
+  }
   if (m === 'POST' && putanja === '/api/kampanje/osvjezi') { const n = await osvjeziKampanje(env, tenant); return json({ ok: true, kampanja: n, podeseno: oglasiPodeseni(env) }); }
   if (m === 'GET' && putanja === '/api/kampanje/google.csv') return csv('google-ads-konverzije.csv', await googleCsv(env, tenant));
 
@@ -212,6 +227,7 @@ export async function cronV3(env) {
   await korak('stari upiti', () => obrisiStare(env, tenant));
   if (githubPodesen(env)) await korak('pr', () => sinkronizirajPr(env, tenant));
   await korak('kampanje', () => osvjeziKampanje(env, tenant));
+  await korak('vođenje oglasa', () => vodiKampanje(env, tenant));
   await korak('web', () => osvjeziWebove(env, tenant, { najvise: 2 }));
   await korak('konverzije', () => javiKonverzije(env, tenant));
 }

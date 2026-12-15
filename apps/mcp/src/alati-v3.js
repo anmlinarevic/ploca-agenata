@@ -4,7 +4,7 @@ import { pregledLeadova } from '../../../packages/poslovanje/leadovi.js';
 import { pregledZakazanog, pregledObveza, zakazi, otkaziZakazano } from '../../../packages/poslovanje/zakazano.js';
 import { pregledWebova } from '../../../packages/poslovanje/webstranice.js';
 import { predloziStranicu, otvoriPr, dopuniPr, popisDatoteka, procitajDatoteku, SMJESTAJI } from '../../../packages/poslovanje/github.js';
-import { predloziKampanju, pregledKampanja, MAX_STROP } from '../../../packages/poslovanje/kampanje.js';
+import { predloziKampanju, pregledKampanja, zatraziPromjenu, MAX_STROP, KANALI } from '../../../packages/poslovanje/kampanje.js';
 import { pregledCjenika } from '../../../packages/poslovanje/cjenik.js';
 import { upitiZaNacrt, spremiNacrt } from '../../../packages/poslovanje/poruke.js';
 import { datumZagreb } from '../../../packages/poslovanje/index.js';
@@ -123,14 +123,25 @@ export const V3 = [
   },
   {
     name: 'dohvati_kampanje',
-    description: 'Kampanje sa statusom, stropom, potrošnjom, rezultatima, smještajem landing stranice i komentarima vlasnika.',
+    description: 'Mjesečni budžet koji je odredio vlasnik (koliko je raspoređeno, koliko ostaje, smije li agent sam pokretati kampanje), učinak po kanalu (potrošnja, upiti, uplate, prihod po eurou) i sve kampanje sa statusom, stropom, potrošnjom, rezultatima, smještajem landing stranice, zahtjevima i komentarima vlasnika.',
     inputSchema: prazno,
     run: async (_a, ctx, env) => pregledKampanja(env, ctx.tenantId),
   },
   {
+    name: 'predlozi_promjenu_kampanje',
+    description: 'Traži pauzu, nastavak ili kraj kampanje koja radi, uz razlog s brojkama. Ako vlasnik dopušta samostalno vođenje, ploča to izvede u idućem ciklusu; inače čeka vlasnika. Strop kampanje i budžet ne možeš povećati: novac prebaciš tako da pauziraš slabiju kampanju i predložiš novu.',
+    inputSchema: s({ id: str, radnja: { type: 'string', enum: ['pauziraj', 'nastavi', 'zavrsi'] }, razlog: str }, ['id', 'radnja', 'razlog']),
+    run: async (a, ctx, env) => {
+      const r = await zatraziPromjenu(env, ctx.tenantId, a.id, a.radnja, a.razlog);
+      await nadzor(env, ctx, 'predlozi_promjenu_kampanje', 'kampanje', a.id, { radnja: a.radnja });
+      return r;
+    },
+  },
+  {
     name: 'predlozi_kampanju',
-    description: `Prijedlog Meta kampanje; vlasnik odobrava strop (najviše ${MAX_STROP} €) i sam je pokreće. Tekst i naslov su onakvi kako idu u oglas. Slika: kljuc fotografije iz knjižnice (dohvati_knjiznicu). Landing: zadaj agentu web zadatak s ovim kampanja_id, ili navedi postojeću landing_url.`,
+    description: `Nova kampanja na zadanom kanalu (${KANALI.join(', ')}). Strop kampanje (najviše ${MAX_STROP} €) biraš ti, ali zbroj stropova kampanja koje počinju u istom mjesecu ne smije prijeći mjesečni budžet koji je odredio vlasnik (provjerava ploča; vidi budzet u dohvati_kampanje). Ako vlasnik dopušta samostalno vođenje, kampanja je odmah odobrena i ploča je sama pokreće (samo kanal meta); inače čeka vlasnika. Kanale osim mete ploča ne pokreće: vlasnik ih pokreće ručno prema tvom opisu i upisuje brojke. Tekst i naslov su onakvi kako idu u oglas. Slika: kljuc fotografije iz knjižnice (dohvati_knjiznicu). Pojačanje vlastite objave: objava_kanal (instagram ili facebook) i objava_id iz dohvati_mreze (objava: 1); tada slika i tekst dolaze iz objave. Landing: zadaj agentu web zadatak s ovim kampanja_id, ili navedi postojeću landing_url.`,
     inputSchema: s({
+      kanal: { type: 'string', enum: KANALI }, objava_kanal: { type: 'string', enum: ['instagram', 'facebook'] }, objava_id: str,
       naziv: str, tekst: str, naslov: str, cilj: { type: 'string', enum: ['posjet', 'poruke'] }, usluga: { type: 'string', enum: ['igraonica', 'sivanje', 'ostalo'] },
       strop: { type: 'number' }, od: str, do: str, razlog: str, slika_kljuc: str, landing_url: str,
       publika: s({ cijela_hrvatska: { type: 'boolean' }, radijus_km: { type: 'integer' }, dob_od: { type: 'integer' }, dob_do: { type: 'integer' } }),

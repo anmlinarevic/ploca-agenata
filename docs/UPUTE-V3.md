@@ -57,7 +57,7 @@ npx wrangler d1 export ploca --remote --output "$HOME\ploca-prije-v3.sql" --conf
 
 ### A4. Migracije baze
 
-Prvo pogledaj što čeka (očekuje se 0019 do 0022):
+Prvo pogledaj što čeka (očekuje se 0019 do 0025; 0025 prepisuje tablicu kampanja i dodaje budžet, pa izvezi bazu prije):
 
 ```powershell
 npx wrangler d1 migrations list ploca --remote --config apps/mcp/wrangler.jsonc
@@ -219,7 +219,7 @@ npx wrangler secret put WHATSAPP_TOKEN --config apps/dashboard/wrangler.jsonc
 
 ### B4. Meta oglasi
 
-Ploča ništa ne pokreće bez tvog klika: prvo **Odobri strop**, pa **Pokreni**.
+Ti na stranici **Kampanje** određuješ samo **mjesečni budžet**. Agent za oglase raspoređuje ga po kanalima, predlaže i vodi kampanje; ploča u kodu ne dopušta da zbroj stropova kampanja pređe budžet, a svaka kampanja ima vlastiti strop i u Meti (lifetime budget). Dok ne uključiš „Agent smije sam pokretati kampanje unutar budžeta”, sve čeka tvoj klik (**Odobri strop**, pa **Pokreni**). Kad to uključiš, Meta kampanje unutar budžeta ploča sama odobri i pokrene; **Zaustavi sve oglase** pauzira sve i gasi samostalni način. Ostale kanale (Google, Pinterest, TikTok, ChatGPT…) ploča ne pokreće: agent napiše kampanju, ti je postaviš na toj platformi i ovdje upišeš brojke.
 
 1. U Meta Business postavkama: oglasni račun s tvojom karticom (dodaješ je ti), dodijeljen korisniku sustava, i
    token s dozvolama `ads_management`, `ads_read`, `business_management`, `pages_manage_ads`.
@@ -243,7 +243,7 @@ npx wrangler secret put META_DSA --config apps/dashboard/wrangler.jsonc
 
 3. Po želji: `META_IG_OGLASA` (id Instagram računa) i `META_PIXEL_ID` (za javljanje plaćenih narudžbi), istom
    naredbom s tim imenom.
-4. **Prva kampanja neka bude mala** (npr. strop 10 €). Nakon **Pokreni** otvori Ads Manager i provjeri proračun,
+4. **Počni s malim budžetom** (npr. 30 € mjesečno) i neka agent prvi mjesec vodi uz tvoj klik (samostalni način isključen). Nakon **Pokreni** otvori Ads Manager i provjeri proračun,
    datume, publiku i tekst. Tek tada vjeruj većim iznosima. Postavi i limit potrošnje na samom oglasnom računu.
 
 ### B5. Google Analytics 4
@@ -291,6 +291,6 @@ Oglase možeš u svakom trenutku zaustaviti u Meta Ads Manageru. Automatiku iskl
 
 ## Što je namjerno izvan opsega
 
-- Slanje poruka, spajanje izmjena stranice, odobravanje i pokretanje kampanja agenti ne mogu; to radiš ti.
+- Slanje poruka i spajanje izmjena stranice agenti ne mogu; to radiš ti. Kampanje agent može pokretati samo ako ti uključiš samostalni način, i nikad iznad budžeta koji si odredio.
 - Agent za financije ne može micati novac.
 - Objave i dalje odobravaš na stranici **Objave**, kao dosad.

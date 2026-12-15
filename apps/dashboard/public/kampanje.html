@@ -16,7 +16,15 @@
   .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
   .popis { display: flex; flex-direction: column; gap: 12px; }
   .skrol { overflow-x: auto; }
-  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  .obrazac-b { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; }
+  .obrazac-b .polje { min-width: 150px; flex: 0 1 200px; }
+  .potvrda { display: flex; gap: 8px; align-items: center; font-size: 14.5px; flex: 1 1 300px; }
+  .btn.opasno { border-color: var(--danger); color: var(--danger); }
+  .red-z { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+  details.sitna > summary { cursor: pointer; font-size: 13.5px; color: var(--ink-mid); }
+  .kap { height: 8px; background: var(--accent-soft); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+  .kap i { display: block; height: 100%; background: var(--ink); }
+  .kap.preko i { background: var(--danger); }
   
 </style>
 <script src="ploca.js"></script>
@@ -35,7 +43,9 @@
 
 <main class="omot">
   <p class="poruka" id="status" aria-live="polite"></p>
-  <p class="sitno" id="stanje">Učitavam…</p>
+  <section class="kartica okvir" id="budzet"><p class="prazno">Učitavam…</p></section>
+  <section class="kartica okvir" id="kanali" hidden></section>
+  <div id="zahtjevi"></div>
   <div class="popis" id="popis"></div>
 </main>
 
@@ -52,33 +62,92 @@
     return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
       redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
   };
-  var STATUS = { ceka: ['Čeka odobrenje', 'kriticno'], odobreno: ['Odobreno, pokreni', 'uskoro'], vraceno: ['Vraćeno', 'uskoro'], odbijeno: ['Odbijeno', 'nepoznato'], aktivna: ['Aktivna', 'ok'], pauzirana: ['Pauzirana', 'uskoro'], zavrsena: ['Završena', 'nepoznato'], greska: ['Greška', 'kriticno'] };
+  var KANAL = { meta: 'Meta (Facebook i Instagram)', google: 'Google', pinterest: 'Pinterest', tiktok: 'TikTok', chatgpt: 'ChatGPT', ostalo: 'Ostalo' };
+  var MJESECI = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
+  var STATUS = { ceka: ['Čeka odobrenje', 'kriticno'], odobreno: ['Odobreno', 'uskoro'], vraceno: ['Vraćeno', 'uskoro'], odbijeno: ['Odbijeno', 'nepoznato'], aktivna: ['Aktivna', 'ok'], pauzirana: ['Pauzirana', 'uskoro'], zavrsena: ['Završena', 'nepoznato'], greska: ['Greška', 'kriticno'] };
+  var D = null;
+
+  /* ---- Budžet: jedini iznos koji određuje vlasnik ---- */
+  function crtajBudzet() {
+    var b = D.budzet, ima = b.mjesecno > 0, mjesec = MJESECI[+b.mjesec.slice(5, 7) - 1] + ' ' + b.mjesec.slice(0, 4) + '.';
+    var posto = ima ? Math.min(100, Math.round(100 * b.obvezano / b.mjesecno)) : 0;
+    $('#budzet').innerHTML = '<div class="red"><h2>Budžet za oglase</h2><span class="chip ' + (b.samostalno ? 'ok' : 'uskoro') + '">' + (b.samostalno ? 'Agent vodi samostalno' : 'Agent predlaže, ti odobravaš') + '</span></div>' +
+      '<p class="sitno" style="max-width:75ch;margin:0">Ti određuješ samo koliko mjesečno smije otići na oglase. Agent ga raspoređuje po kanalima (Meta, Google, Pinterest…), predlaže kampanje, prati što donosi uplate i prebacuje novac s onoga što ne radi na ono što radi. Ploča ne dopušta da zbroj kampanja prijeđe budžet.</p>' +
+      '<div class="obrazac-b"><div class="polje"><label for="b-iznos">Mjesečni budžet (€)</label><input id="b-iznos" type="number" min="0" max="5000" step="1" inputmode="decimal" value="' + (ima ? b.mjesecno : '') + '" placeholder="npr. 150"></div>' +
+      '<label class="potvrda"><input type="checkbox" id="b-samo"' + (b.samostalno ? ' checked' : '') + '> Agent smije sam pokretati kampanje unutar budžeta (bez mog klika)</label>' +
+      '<div class="kontrole"><button class="btn glavni" type="button" id="b-spremi">Spremi</button><button class="btn opasno" type="button" id="b-stop">Zaustavi sve oglase</button></div></div>' +
+      (ima ? '<div class="kap"><i style="width:' + posto + '%"></i></div><p class="sitno" style="margin:0">' + esc(mjesec) + ': raspoređeno <b>' + eur(b.obvezano) + '</b> od ' + eur(b.mjesecno) + ' · potrošeno ' + eur(b.potroseno) + ' · ostaje za nove kampanje <b>' + eur(b.preostalo) + '</b></p>' : '<p class="sitno" style="margin:0">Dok budžet nije upisan, agent ne predlaže kampanje.</p>') +
+      '<p class="sitno" style="margin:0">Sama se pokreće samo Meta' + (D.podeseno ? '' : ' (oglasni račun još nije spojen, vidi Konekcije)') + '. Za ostale kanale agent napiše kampanju, a ti je pokreneš na toj platformi i ovdje upišeš brojke; bez njih ne može znati što radi.</p>';
+  }
+
+  /* ---- Učinak po kanalu ---- */
+  function crtajKanale() {
+    var k = D.budzet.kanali;
+    $('#kanali').hidden = !k.length;
+    if (!k.length) return;
+    $('#kanali').innerHTML = '<div class="red"><h2>Gdje novac najbolje radi</h2><span class="sitno">sve kampanje do sada</span></div>' +
+      tablica(['Kanal', 'Kampanje', 'Potrošeno', 'Upiti', 'Uplate', 'Prihod', 'Prihod za 1 €'], k.map(function (x) {
+        return ['<b>' + esc(KANAL[x.kanal] || x.kanal) + '</b>', x.kampanja, eur(x.potroseno), x.upiti, x.placeno, eur(x.prihod), x.prihod_po_eur == null ? '–' : P.broj(x.prihod_po_eur, 2) + ' €'];
+      }));
+  }
+
+  /* ---- Kampanje ---- */
   function kartica(k) {
-    var s = STATUS[k.status] || [k.status, ''], p = k.publika || {}, gumbi = '';
+    var s = STATUS[k.status] || [k.status, ''], p = k.publika || {}, gumbi = '', rucno = k.kanal !== 'meta';
+    if (k.status === 'odobreno') s = [rucno ? 'Odobreno, pokreni ručno' : (k.samostalno ? 'Odobreno, ploča pokreće' : 'Odobreno, pokreni'), 'uskoro'];
     var g = function (radnja, t, gl) { return '<button class="btn' + (gl ? ' glavni' : '') + '" type="button" data-radnja="' + radnja + '" data-id="' + k.id + '">' + t + '</button>'; };
     if (k.status === 'ceka' || k.status === 'vraceno') gumbi = g('odobri', 'Odobri strop', true) + g('vrati', 'Vrati s komentarom') + g('odbij', 'Odbij');
-    if (k.status === 'odobreno' || k.status === 'greska' || k.status === 'pauzirana') gumbi = g('pokreni', 'Pokreni', true);
-    if (k.status === 'aktivna') gumbi = g('pauziraj', 'Pauziraj');
+    if (!rucno && (k.status === 'odobreno' || k.status === 'greska' || k.status === 'pauzirana')) gumbi = g('pokreni', 'Pokreni', true);
+    if (!rucno && k.status === 'aktivna') gumbi = g('pauziraj', 'Pauziraj');
     var potrosnja = '<div class="kap' + (k.potroseno > k.strop ? ' preko' : '') + '"><i style="width:' + Math.min(100, Math.round(100 * k.potroseno / k.strop)) + '%"></i></div><p class="sitno">Potrošeno ' + eur(k.potroseno) + ' od ' + eur(k.strop) + ' · ' + P.broj(k.prikazi) + ' prikaza · ' + P.broj(k.klikovi) + ' klikova · ' + P.broj(k.poruke) + ' razgovora</p>';
-    return '<article class="kartica okvir"><div class="red"><h2>' + esc(k.naziv) + '</h2><span><span class="chip ' + s[1] + '">' + s[0] + '</span> <span class="chip ' + esc(k.usluga) + '">' + esc(k.usluga) + '</span></span></div>' +
+    var forma = rucno && ['odobreno', 'aktivna', 'pauzirana'].indexOf(k.status) >= 0 ? '<details class="sitna"><summary>' + (k.status === 'odobreno' ? 'Pokrenuo/la sam je na platformi' : 'Upiši brojke s platforme') + '</summary><div class="obrazac-b" data-rucno="' + k.id + '">' +
+      '<div class="polje"><label>Potrošeno (€)</label><input type="number" min="0" step="0.01" data-r="potroseno" value="' + (k.potroseno || '') + '"></div><div class="polje"><label>Klikovi</label><input type="number" min="0" data-r="klikovi" value="' + (k.klikovi || '') + '"></div>' +
+      '<div class="polje"><label>Prikazi</label><input type="number" min="0" data-r="prikazi" value="' + (k.prikazi || '') + '"></div><div class="polje"><label>Razgovori ili upiti</label><input type="number" min="0" data-r="poruke" value="' + (k.poruke || '') + '"></div>' +
+      '<div class="kontrole"><button class="btn glavni" type="button" data-radnja="rucno" data-status="aktivna" data-id="' + k.id + '">Spremi kao aktivnu</button><button class="btn" type="button" data-radnja="rucno" data-status="pauzirana" data-id="' + k.id + '">Pauzirana</button><button class="btn" type="button" data-radnja="rucno" data-status="zavrsena" data-id="' + k.id + '">Završena</button></div></div></details>' : '';
+    return '<article class="kartica okvir"><div class="red"><h2>' + esc(k.naziv) + '</h2><span><span class="chip ' + s[1] + '">' + s[0] + '</span> <span class="chip">' + esc(KANAL[k.kanal] || k.kanal) + '</span>' + (k.objava_id ? ' <span class="chip">pojačana objava</span>' : '') + '</span></div>' +
       '<p class="sitno">' + dmg(k.od) + ' – ' + dmg(k.do) + ' · ' + (k.cilj === 'poruke' ? 'poruke' : 'posjet stranici') + ' · ' + (p.cijela_hrvatska ? 'cijela Hrvatska' : (p.radijus_km || 25) + ' km od Dugog Sela') + ' · ' + (p.dob_od || 25) + '–' + (p.dob_do || 45) + ' god.</p>' +
       (k.naslov ? '<p><b>' + esc(k.naslov) + '</b></p>' : '') + '<p style="white-space:pre-wrap">' + esc(k.tekst) + '</p>' +
       '<p class="sitno">Zašto: ' + esc(k.razlog || '') + '</p>' +
-      (k.landing_url ? '<p class="sitno">Stranica: <a href="' + esc(k.landing_url) + '" target="_blank" rel="noopener">' + esc(k.landing_url) + '</a>' + (k.smjestaj ? ' (' + esc(k.smjestaj) + ': ' + esc(k.smjestaj_razlog || '') + ')' : '') + (k.pr_broj ? ' · prijedlog #' + k.pr_broj + ' pod <a href="/web.html">Web</a>' : '') + '</p>' : '') +
-      (k.komentar ? '<p class="sitno">Tvoj komentar: ' + esc(k.komentar) + '</p>' : '') + (k.greska ? '<p class="poruka greska">' + esc(k.greska) + '</p>' : '') +
+      (k.landing_url ? '<p class="sitno">Stranica: <a href="' + esc(k.landing_url) + '" target="_blank" rel="noopener">' + esc(k.landing_url) + '</a>' + (k.smjestaj ? ' (' + esc(k.smjestaj) + ': ' + esc(k.smjestaj_razlog || '') + ')' : '') + (k.pr_broj ? ' · PR ' + k.pr_broj : '') + '</p>' : '') +
+      (k.komentar ? '<p class="sitno">Komentar: ' + esc(k.komentar) + '</p>' : '') + (k.greska ? '<p class="poruka greska">' + esc(k.greska) + '</p>' : '') +
       (['aktivna', 'pauzirana', 'zavrsena'].indexOf(k.status) >= 0 ? potrosnja : '<p class="sitno">Strop: <b>' + eur(k.strop) + '</b></p>') +
-      (gumbi ? '<div class="kontrole">' + gumbi + '</div>' : '') + '</article>';
+      forma + (gumbi ? '<div class="kontrole">' + gumbi + '</div>' : '') + '</article>';
   }
-  function ucitaj() {
-    P.api('GET', '/api/kampanje').then(function (d) {
-      $('#stanje').textContent = d.podeseno ? 'Meta oglasi su spojeni. Ništa se ne pokreće bez tvog klika; potrošnja nikad iznad stropa.' : 'Oglasni račun još nije spojen (vidi Konekcije i docs/UPUTE-V3.md). Prijedloge možeš odobravati, a pokretanje čeka spajanje.';
-      $('#popis').innerHTML = d.kampanje.length ? d.kampanje.map(kartica).join('') : '<p class="prazno">Nema kampanja. Predlaže ih Voditelj marketinga ili agent Oglasi.</p>';
-    }).catch(greska);
+  var RADNJA = { pauziraj: 'pauzirati', nastavi: 'nastaviti', zavrsi: 'završiti' };
+  function crtajZahtjeve() {
+    var z = D.kampanje.filter(function (k) { return k.zahtjev; });
+    $('#zahtjevi').innerHTML = z.length ? '<section class="kartica okvir" style="margin-bottom:18px"><h2>Agent predlaže promjenu</h2>' + z.map(function (k) {
+      return '<div class="red-z"><div><b>' + esc(k.naziv) + '</b> <span class="sitno">· ' + esc(KANAL[k.kanal] || k.kanal) + '</span><p style="margin:2px 0 0">Predlaže: ' + RADNJA[k.zahtjev] + '. ' + esc(k.zahtjev_razlog || '') + '</p></div><div class="kontrole"><button class="btn glavni" type="button" data-radnja="zahtjev-da" data-id="' + k.id + '">Prihvati</button><button class="btn" type="button" data-radnja="zahtjev-ne" data-id="' + k.id + '">Odbaci</button></div></div>';
+    }).join('') + '</section>' : '';
   }
-  $('#popis').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-radnja]'); if (!b) return;
-    var r = b.getAttribute('data-radnja'), id = b.getAttribute('data-id'), put = '/api/kampanje/' + id + '/', tijelo = {};
-    if (r === 'pokreni') { if (!confirm('Pokrenuti kampanju? Od ovog trena troši novac, najviše do odobrenog stropa.')) return; put += 'pokreni'; }
+  function crtaj() {
+    crtajBudzet(); crtajKanale(); crtajZahtjeve();
+    $('#popis').innerHTML = D.kampanje.length ? D.kampanje.map(kartica).join('') : '<p class="prazno">Još nema kampanja. Kad upišeš budžet, agent ih predlaže i vodi.</p>';
+  }
+  function ucitaj() { return P.api('GET', '/api/kampanje').then(function (d) { D = d; crtaj(); }).catch(greska); }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'b-spremi') {
+      b.disabled = true; javi('');
+      P.api('POST', '/api/oglasi/budzet', { mjesecno: $('#b-iznos').value, samostalno: $('#b-samo').checked }).then(function () { javi('Budžet je spremljen.', 'ok'); return ucitaj(); }).catch(greska).then(function () { b.disabled = false; });
+      return;
+    }
+    if (b.id === 'b-stop') {
+      if (!confirm('Zaustaviti sve oglase? Aktivne kampanje se pauziraju, odobrene koje još nisu krenule se povlače, a agent više ne pokreće ništa sam dok to opet ne uključiš.')) return;
+      b.disabled = true;
+      P.api('POST', '/api/oglasi/zaustavi', {}).then(function (r) { javi('Zaustavljeno: pauzirano ' + r.pauzirano + ', povučeno ' + r.povuceno + '.', 'ok'); return ucitaj(); }).catch(greska).then(function () { b.disabled = false; });
+      return;
+    }
+    var r = b.getAttribute('data-radnja'), id = b.getAttribute('data-id'); if (!r) return;
+    var put = '/api/kampanje/' + id + '/', tijelo = {};
+    if (r === 'rucno') {
+      var kut = document.querySelector('[data-rucno="' + id + '"]');
+      tijelo.status = b.getAttribute('data-status');
+      kut.querySelectorAll('[data-r]').forEach(function (i) { if (i.value !== '') tijelo[i.getAttribute('data-r')] = i.value; });
+      put += 'rucno';
+    } else if (r === 'zahtjev-da' || r === 'zahtjev-ne') { put += 'zahtjev'; tijelo.prihvati = r === 'zahtjev-da'; }
+    else if (r === 'pokreni') { if (!confirm('Pokrenuti kampanju? Od ovog trena troši novac, najviše do odobrenog stropa.')) return; put += 'pokreni'; }
     else if (r === 'pauziraj') put += 'pauziraj';
     else {
       put += 'odluka'; tijelo.odluka = r;
