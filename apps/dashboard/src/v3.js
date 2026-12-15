@@ -5,6 +5,7 @@ import { pregledWebova, spremiWeb, osvjeziWebove } from '../../../packages/poslo
 import { spojiPr, vratiPr, sinkronizirajPr, githubPodesen } from '../../../packages/poslovanje/github.js';
 import { pregledCjenika, spremiStavku, uvezi, zadatakObjave, parraCsv } from '../../../packages/poslovanje/cjenik.js';
 import { pregledNabave, dodajStranicu, ukloniStranicu, stanjeNovosti } from '../../../packages/poslovanje/nabava.js';
+import { knjiziRacun, odbaciRacun } from '../../../packages/poslovanje/racun-nabave.js';
 import { provjeriSpajanja } from '../../../packages/poslovanje/oglasni-kanali.js';
 import { postaviBudzet, zaustaviSve, odluciZahtjev, rucniRezultati, vodiKampanje, pregledKampanja, predloziKampanju, odluciKampanju, pokreniKampanju, pauzirajKampanju, osvjeziKampanje, javiKonverzije, googleCsv, oglasiPodeseni } from '../../../packages/poslovanje/kampanje.js';
 import { zadnjiPregledi, pregledKonkurencije, postaviStanje, dodajKonkurenta, VRSTE as VRSTE_PREGLEDA } from '../../../packages/poslovanje/pregledi.js';
@@ -189,6 +190,23 @@ export async function apiV3(request, env, u, tenant, putanja, body, h) {
     return json({ ok: true });
   }
   if (m === 'POST' && (r = /^\/api\/nabava\/novosti\/([\w-]+)$/.exec(putanja))) return json(await stanjeNovosti(env, tenant, r[1], body?.stanje));
+  // Račun dobavljača: izvršitelj ga pročita i predloži ulaze; skladište se mijenja tek kad vlasnik potvrdi.
+  if (m === 'POST' && putanja === '/api/nabava/racun') {
+    if (!env.EXEC || !env.INTERNI_KLJUC) return greska('Izvršitelj nije spojen.', 503);
+    if (JSON.stringify(body || {}).length > 4 * 1024 * 1024) return greska('Datoteka je prevelika', 413);
+    const odg = await env.EXEC.fetch('https://izvrsitelj/racun', { method: 'POST', headers: { 'content-type': 'application/json', 'x-interni-kljuc': env.INTERNI_KLJUC },
+      body: JSON.stringify({ tenant, data: body?.data, tip: body?.tip }) });
+    const d = await odg.json().catch(() => ({}));
+    if (!odg.ok) return greska(d.greska || `Izvršitelj: greška ${odg.status}`, odg.status === 403 ? 502 : odg.status);
+    if (d.status === 'ceka') await zapis('nabava_racun_ucitan', 'nabava_racuni', d.id, { stavki: d.stavki });
+    return json(d);
+  }
+  if (m === 'POST' && (r = /^\/api\/nabava\/racuni\/([\w-]+)\/(knjizi|odbaci)$/.exec(putanja))) {
+    const tko = `user:${u.id}`;
+    const x = r[2] === 'knjizi' ? await knjiziRacun(env, tenant, r[1], body?.stavke, tko) : await odbaciRacun(env, tenant, r[1], tko);
+    await zapis(r[2] === 'knjizi' ? 'nabava_racun_knjizen' : 'nabava_racun_odbacen', 'nabava_racuni', r[1], r[2] === 'knjizi' ? { upisano: x.upisano } : null);
+    return json(x);
+  }
   if (m === 'POST' && putanja === '/api/nabava/provjeri') {
     const x = await zovi('/nabava', {});
     if (!x.ok) return greska(x.greska, x.status || 502);

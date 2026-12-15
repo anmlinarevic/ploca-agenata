@@ -38,6 +38,12 @@
     <div class="upozorenja" id="upozorenja"><p class="prazno">Učitavam…</p></div>
   </section>
 
+  <section class="kartica" id="racuni-kartica" hidden style="padding:18px 22px;display:flex;flex-direction:column;gap:14px" aria-labelledby="h-rac">
+    <h2 id="h-rac" style="font-size:20px">Računi dobavljača čekaju potvrdu</h2>
+    <p class="sitno" style="margin:0">Pročitao sam račun i predlažem ulaze na skladište. Provjeri artikl i količinu pa potvrdi: tek tada se stanje mijenja.</p>
+    <div id="racuni" style="display:flex;flex-direction:column;gap:18px"></div>
+  </section>
+
   <section class="kartica" style="padding:18px 22px;display:flex;flex-direction:column;gap:12px" aria-labelledby="h-str">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
       <h2 id="h-str" style="font-size:20px">Stranice koje pratim</h2>
@@ -78,6 +84,9 @@
     <aside style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:18px">
       <section class="kartica" style="padding:20px;display:flex;flex-direction:column;gap:12px" aria-labelledby="h-unos">
         <h2 id="h-unos" style="font-size:20px">Upiši na skladište</h2>
+        <div class="polje" style="border-bottom:1px solid var(--line);padding-bottom:14px"><span class="oznaka">Iz računa dobavljača</span>
+          <div class="kontrole"><label class="btn" for="r-datoteka" style="cursor:pointer">Učitaj račun</label><input id="r-datoteka" type="file" accept="application/pdf,image/*" hidden><span class="poruka" id="r-poruka" aria-live="polite"></span></div>
+          <span class="sitno">PDF ili slika računa. Ploča ga pročita, a ti potvrdiš. Računi koji stignu na mail dolaze ovdje sami (ako je spojena skripta).</span></div>
         <div class="polje"><label for="u-artikl">Artikl</label><select id="u-artikl"></select></div>
         <div id="u-info" class="sitno"></div>
         <div class="polje"><label for="u-vrsta">Što se dogodilo</label>
@@ -187,10 +196,31 @@
     sel.innerHTML = d.skladiste.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc((a.kategorija === 'tkanina' ? a.id + ' · ' : '') + a.naziv) + '</option>'; }).join('');
     sel.value = prije; promjenaArtikla();
 
+    renderRacuni(N ? N.racuni : []);
+
     var zu = N ? N.zadnji_upisi : [];
     $('#zadnji').innerHTML = zu.length ? zu.slice(0, 5).map(function (k) {
       return '<div class="sitno" style="padding:3px 0">' + kad(k.kad) + ' · ' + esc(VRSTE_KRETANJA[k.vrsta] || k.vrsta) + ' · ' + esc(k.naziv || k.artikl_id) + ' · ' + P.kolicina(k.kolicina, k.jedinica || 'm2') + '</div>';
     }).join('') : '<span class="sitno">Još nema upisa.</span>';
+  }
+
+  var JED = { m2: 'm²', m: 'm', kom: 'kom', g: 'g', par: 'par' };
+  function renderRacuni(rs) {
+    $('#racuni-kartica').hidden = !rs.length;
+    var opcije = st.d.skladiste.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc((a.kategorija === 'tkanina' ? a.id + ' · ' : '') + a.naziv) + '</option>'; }).join('');
+    $('#racuni').innerHTML = rs.map(function (r) {
+      return '<div data-racun="' + esc(r.id) + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px"><strong>' +
+        esc(r.dobavljac || 'Dobavljač nije čitljiv') + (r.broj ? ' · račun ' + esc(r.broj) : '') + (r.datum ? ' · ' + P.datum(r.datum) : '') + '</strong>' +
+        '<span class="sitno">' + (r.izvor === 'mail' ? 'stiglo mailom' : 'učitano na ploču') + ', ' + kad(r.kreirano) + '</span></div>' +
+        '<div class="tablica-omot"><table class="tablica"><thead><tr><th></th><th>Na računu</th><th>Artikl</th><th>Količina</th></tr></thead><tbody>' + r.stavke.map(function (x, i) {
+          var a = x.artikl_id ? artikl(x.artikl_id) : null, jed = a ? JED[a.jedinica] || a.jedinica : '';
+          return '<tr data-i="' + i + '"><td><input type="checkbox" class="rs-ukljuci" aria-label="Upiši stavku"' + (a && x.kolicina != null ? ' checked' : '') + '></td>' +
+            '<td>' + esc(x.opis) + '<br><span class="sitno">' + P.broj(x.kolicina_racun) + ' ' + esc(x.jedinica_racun) + (x.napomena ? ' · ' + esc(x.napomena) : '') + '</span></td>' +
+            '<td><select class="rs-artikl" style="max-width:220px;width:100%"><option value="">Odaberi artikl…</option>' + opcije.replace('value="' + (a ? esc(a.id) : '\u0000') + '"', 'value="' + (a ? esc(a.id) : '') + '" selected') + '</select></td>' +
+            '<td style="white-space:nowrap"><input type="number" class="rs-kol" min="0" step="0.01" value="' + (x.kolicina != null ? x.kolicina : '') + '" style="width:90px"> <span class="rs-jed sitno">' + esc(jed) + '</span></td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="kontrole" style="margin-top:8px"><button class="btn glavni" type="button" data-racun-knjizi="' + esc(r.id) + '">Upiši na skladište</button><button class="btn" type="button" data-racun-odbaci="' + esc(r.id) + '">Odbaci</button><span class="poruka" aria-live="polite"></span></div></div>';
+    }).join('');
   }
 
   function promjenaArtikla() {
@@ -204,7 +234,7 @@
     $('#u-prag').value = a.prag == null ? '' : a.prag;
     $('#u-izvor').value = a.dobavljac || '';
   }
-  $('#u-artikl').onchange = function () { render(); };
+  $('#u-artikl').onchange = function () { st.odabran = this.value; render(); };
   $('#u-vrsta').onchange = promjenaArtikla;
 
   document.addEventListener('click', function (e) {
@@ -215,6 +245,18 @@
     if (uk) {
       if (!window.confirm('Prestati pratiti ovu stranicu? Brišu se i njezine novosti.')) return;
       P.api('POST', '/api/nabava/stranice/' + uk.dataset.ukloni + '/ukloni', {}).then(ucitaj).catch(function (er) { P.poruka($('#status'), er.message, 'greska'); }); return;
+    }
+    var kn = e.target.closest('[data-racun-knjizi]'), od = e.target.closest('[data-racun-odbaci]');
+    if (kn || od) {
+      var blok = (kn || od).closest('[data-racun]'), por = blok.querySelector('.poruka'), id = blok.dataset.racun;
+      if (od) { if (!window.confirm('Odbaciti ovaj račun? Skladište se neće mijenjati.')) return; P.api('POST', '/api/nabava/racuni/' + id + '/odbaci', {}).then(ucitaj).catch(function (er) { P.poruka(por, er.message, 'greska'); }); return; }
+      var stavke = [];
+      blok.querySelectorAll('tbody tr').forEach(function (tr) {
+        if (tr.querySelector('.rs-ukljuci').checked) stavke.push({ i: +tr.dataset.i, artikl: tr.querySelector('.rs-artikl').value, kolicina: +tr.querySelector('.rs-kol').value });
+      });
+      P.api('POST', '/api/nabava/racuni/' + id + '/knjizi', { stavke: stavke }).then(function (r2) { return ucitaj().then(function () { P.poruka($('#r-poruka'), 'Upisano na skladište: ' + r2.upisano + ' stavki.', 'ok'); }); })
+        .catch(function (er) { P.poruka(por, er.message, 'greska'); });
+      return;
     }
     var r = e.target.closest('tr[data-artikl]'); if (r && !e.target.closest('a,button')) { st.odabran = r.dataset.artikl; render(); $('#u-kol').focus(); }
   });
@@ -230,6 +272,43 @@
     P.api('POST', '/api/nabava/provjeri', {}).then(function (r) {
       P.poruka($('#s-poruka'), r.vec_radi ? 'Provjera je već u tijeku ili je tek završila.' : 'Nabava provjerava stranice. Rezultat je za par minuta.', 'ok');
     }).catch(function (er) { P.poruka($('#s-poruka'), er.message, 'greska'); });
+  };
+
+  document.addEventListener('change', function (e) {
+    var sl = e.target.closest('.rs-artikl');
+    if (sl) { var a = artikl(sl.value), tr = sl.closest('tr'); tr.querySelector('.rs-jed').textContent = a ? (JED[a.jedinica] || a.jedinica) : ''; }
+  });
+
+  // Učitavanje računa: PDF ide kakav jest, slika se smanji u preglednik (do 1800 px) da stane u ograničenje.
+  function kaoBase64(datoteka) {
+    return new Promise(function (ok, ne) {
+      var fr = new FileReader();
+      fr.onerror = function () { ne(new Error('Datoteka se ne može pročitati')); };
+      fr.onload = function () {
+        if (datoteka.type === 'application/pdf') { ok({ tip: 'application/pdf', data: String(fr.result).split(',')[1] }); return; }
+        var img = new Image();
+        img.onerror = function () { ne(new Error('Slika se ne može otvoriti')); };
+        img.onload = function () {
+          var k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          ok({ tip: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
+        };
+        img.src = String(fr.result);
+      };
+      fr.readAsDataURL(datoteka);
+    });
+  }
+  $('#r-datoteka').onchange = function () {
+    var d = this.files[0]; this.value = '';
+    if (!d) return;
+    if (d.type !== 'application/pdf' && d.type.indexOf('image/') !== 0) { P.poruka($('#r-poruka'), 'Učitaj PDF ili sliku.', 'greska'); return; }
+    if (d.type === 'application/pdf' && d.size > 2.2 * 1024 * 1024) { P.poruka($('#r-poruka'), 'PDF je veći od 2 MB. Pošalji sliku ili manji PDF.', 'greska'); return; }
+    P.poruka($('#r-poruka'), 'Čitam račun…', '');
+    kaoBase64(d).then(function (x) { return P.api('POST', '/api/nabava/racun', x); }).then(function (r) {
+      var tekst = r.status === 'nije_racun' ? 'To ne izgleda kao račun dobavljača.' : r.status === 'vec_poznat' ? 'Taj račun je već učitan.' : 'Račun je pročitan: ' + r.stavki + ' stavki čeka potvrdu iznad.';
+      return ucitaj().then(function () { P.poruka($('#r-poruka'), tekst, r.status === 'ceka' ? 'ok' : ''); if (r.status === 'ceka') $('#racuni-kartica').scrollIntoView({ behavior: 'smooth' }); });
+    }).catch(function (er) { P.poruka($('#r-poruka'), er.message, 'greska'); });
   };
 
   $('#u-spremi').onclick = function () {

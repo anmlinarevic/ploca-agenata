@@ -10,6 +10,7 @@ import { AGENTI, LANCI } from '../../../packages/agenti/index.js';
 import { MAX_ZNAKOVA_ODGOVORA, pokreniAgenta, skrati } from './agent.js';
 import { dopuneZa } from '../../../packages/poslovanje/upute.js';
 import { primiIzvod } from './izvod.js';
+import { primiRacunIzMaila, citajRacun } from './racun.js';
 import { preuzmiDospjele, oznaciGresku } from '../../../packages/poslovanje/zakazano.js';
 import { upitiZaNacrt } from '../../../packages/poslovanje/poruke.js';
 
@@ -312,6 +313,7 @@ export default {
   // Samo dashboard (service binding) uz zajednički ključ; iznimka je /izvod, koji MCP prosljeđuje i ima vlastiti ključ.
   async fetch(request, env) {
     if (new URL(request.url).pathname === '/izvod') return primiIzvod(request, env, { postavke, potroseno });
+    if (new URL(request.url).pathname === '/racun-mail') return primiRacunIzMaila(request, env, { postavke, potroseno });
     if (!env.INTERNI_KLJUC || request.headers.get('x-interni-kljuc') !== env.INTERNI_KLJUC) return new Response('Zabranjeno', { status: 403 });
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
     const url = new URL(request.url);
@@ -350,6 +352,7 @@ export default {
       if (radi) return json({ greska: 'Odluka je već kod koordinatora ili agenta' }, 409);
       return json({ pokretanje_id: await stavi(env, { tenant, agent: 'koordinator', vrsta: 'odluka', opis: `Odobreno: ${kratko(o.naslov, 180)}`, odlukaId: oid }) });
     }
+    if (url.pathname === '/racun') return citajRacun(env, tenant, b, 'ploca', { postavke, potroseno });
     if (url.pathname === '/nabava') {
       const x = await stavNabavu(env, tenant, { ručno: true });
       return x.greska ? json({ greska: x.greska }, x.status) : json({ pokretanje_id: x.id, vec_radi: !!x.vec });

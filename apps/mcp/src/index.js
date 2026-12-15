@@ -46,6 +46,8 @@ export default {
     if (pr) return prijenos(request, env, pr[1] === 'ucitaj' ? 'gore' : 'dolje', pr[2]);
     // Izvod banke (PDF) iz vlasnikovog Gmaila: samo se prosljeđuje izvršitelju, koji provjerava ključ i čita PDF.
     if (url.pathname === '/izvod') return env.EXEC ? env.EXEC.fetch(request) : new Response('Nije podešeno', { status: 503 });
+    // Račun dobavljača (PDF) iz Gmaila: isto prosljeđivanje, isti ključ.
+    if (url.pathname === '/racun') return env.EXEC ? env.EXEC.fetch(new Request(new URL('/racun-mail', request.url), request)) : new Response('Nije podešeno', { status: 503 });
     if (url.pathname === '/upiti') return primiUpite(request, env);
     if (url.pathname !== '/mcp') return new Response('Not found', { status: 404 });
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } });

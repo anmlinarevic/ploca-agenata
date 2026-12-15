@@ -6,6 +6,8 @@ const novi = () => crypto.randomUUID().replaceAll('-', '').slice(0, 10);
 const all = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
 const one = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).first();
 
+import { cekajuciRacuni } from './racun-nabave.js';
+
 export class GreskaNabave extends Error {}
 export const MAX_STRANICA = 12;
 export const VRSTE = ['nova', 'popust', 'nestasica', 'ostalo'];
@@ -39,7 +41,8 @@ export async function pregledNabave(env, tenant) {
       WHERE k.tenant_id = ? ORDER BY k.kad DESC LIMIT 6`, tenant),
   ]);
   const zadnja = stranice.map((s) => s.zadnja_provjera).filter(Boolean).sort().pop() || null;
-  return { stranice: stranice.map((s) => ({ ...s, nove: !!s.nove, popusti: !!s.popusti, osnovica: !!s.osnovica })), novosti, zadnji_upisi: upisi, zadnja_provjera: zadnja };
+  const racuni = await cekajuciRacuni(env, tenant);
+  return { racuni, stranice: stranice.map((s) => ({ ...s, nove: !!s.nove, popusti: !!s.popusti, osnovica: !!s.osnovica })), novosti, zadnji_upisi: upisi, zadnja_provjera: zadnja };
 }
 
 export async function dodajStranicu(env, tenant, d) {

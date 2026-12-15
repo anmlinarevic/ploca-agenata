@@ -498,3 +498,84 @@ globalThis.fetch = praviFetch;
   const pr = (await ploca('/api/poslovanje')).d;
   ok(pr.skladiste.every((x) => 'dobavljac' in x && 'zadnji_ulaz' in x), 'skladište nosi dobavljača i zadnju narudžbu');
 }
+
+/* ---------------- Računi dobavljača: čitanje, prijedlog, potvrda ---------------- */
+{
+  const { sastavi, uJedinicuArtikla, spremiPrijedlog, knjiziRacun } = await import('../packages/poslovanje/racun-nabave.js');
+  const { citajRacun, primiRacunIzMaila } = await import('../apps/izvrsitelj/src/racun.js');
+  db.exec(`INSERT OR REPLACE INTO artikli (tenant_id, id, naziv, kategorija, jedinica, prag, red) VALUES
+    ('t1', 'D12', 'Roza pamuk', 'tkanina', 'm2', 0.5, 1), ('t1', 'spaga', 'Spaga', 'spaga', 'm', 20, 2), ('t1', 'D99', 'Tuđa', 'tkanina', 'm2', 0.5, 3), ('t2', 'X1', 'Tuđi artikl', 'tkanina', 'm2', 0.5, 1)`);
+  const artikli = db.prepare(`SELECT id, naziv, jedinica, izvor FROM artikli WHERE tenant_id = 't1'`).all();
+
+  ok(uJedinicuArtikla({ kolicina: 4, jedinica: 'm', sirina_cm: 140 }, { jedinica: 'm2' }).kolicina === 5.6, 'metri s bale × širina daju m²');
+  const bezSirine = uJedinicuArtikla({ kolicina: 2, jedinica: 'm', sirina_cm: 0 }, { jedinica: 'm2' });
+  ok(bezSirine.kolicina === 3 && /pretpostavljena/.test(bezSirine.napomena), 'bez širine na računu pretpostavlja 150 cm i to kaže');
+  ok(uJedinicuArtikla({ kolicina: 2, jedinica: 'kom' }, { jedinica: 'm' }).kolicina === null, 'nepodudarne jedinice se ne pogađaju');
+  ok(uJedinicuArtikla({ kolicina: -1, jedinica: 'm' }, { jedinica: 'm' }).kolicina === null, 'negativna količina se odbija');
+
+  ok((await sastavi({ je_racun: false, stavke: [] }, artikli)).status === 'nije_racun' && (await sastavi({ je_racun: true, dobavljac: 'X', stavke: [] }, artikli)).status === 'nije_racun', 'što nije račun ili nema stavki se ne predlaže');
+  const prijepis = { je_racun: true, dobavljac: 'Liupka d.o.o.', broj: '2026-123', datum: '2026-12-10', stavke: [
+    { opis: 'Pamuk roza', kolicina: 3, jedinica: 'm', sirina_cm: 150, artikl_id: 'D12' },
+    { opis: 'Spaga 3 mm', kolicina: 50, jedinica: 'm', sirina_cm: 0, artikl_id: 'spaga' },
+    { opis: 'Nepoznata tkanina', kolicina: 1, jedinica: 'm', sirina_cm: 0, artikl_id: 'IZMISLJENO' },
+    { opis: '', kolicina: 1, jedinica: 'kom', sirina_cm: 0, artikl_id: '' } ] };
+  const sas = await sastavi(prijepis, artikli);
+  ok(sas.status === 'ok' && sas.racun.stavke.length === 3 && sas.racun.stavke[0].kolicina === 4.5 && sas.racun.stavke[2].artikl_id === null, 'izmišljen id artikla se odbacuje, prazne stavke preskaču');
+
+  const r1 = await spremiPrijedlog(E, 't1', sas.racun, 'ploca');
+  ok(r1.status === 'ceka' && r1.stavki === 3 && r1.prepoznato === 2, 'prijedlog se sprema');
+  ok((await spremiPrijedlog(E, 't1', (await sastavi(prijepis, artikli)).racun, 'mail')).status === 'vec_poznat', 'isti račun se ne predlaže dvaput');
+  ok((await spremiPrijedlog(E, 't2', (await sastavi(prijepis, [])).racun, 'ploca')).status === 'ceka', 'drugi zakupac može imati isti račun');
+  ok(db.prepare(`SELECT COUNT(*) AS n FROM skladiste_kretanja WHERE tenant_id = 't1' AND artikl_id = 'D12' AND vrsta = 'ulaz'`).get().n === 0, 'prijedlog ne mijenja skladište');
+
+  const cek = (await ploca('/api/nabava')).d.racuni;
+  ok(cek.length === 1 && cek[0].dobavljac === 'Liupka d.o.o.' && cek[0].stavke.length === 3 && !('stavke_json' in cek[0]), 'račun čeka potvrdu na ploči');
+  ok((await ploca('/api/nabava', undefined, { tko: 'drugi@primjer.hr' })).d.racuni.length === 1 && (await ploca('/api/nabava', undefined, { tko: 'drugi@primjer.hr' })).d.racuni[0].id !== cek[0].id, 'zakupci vide samo svoje račune');
+  const id = cek[0].id, knj = (stavke, tko, rid = id) => ploca(`/api/nabava/racuni/${rid}/knjizi`, { stavke }, tko ? { tko } : {});
+  ok((await knj([])).status === 400, 'treba označiti barem jednu stavku');
+  ok((await knj([{ i: 0, artikl: '', kolicina: 4.5 }])).status === 400, 'stavka bez artikla se ne upisuje');
+  ok((await knj([{ i: 0, artikl: 'X1', kolicina: 4.5 }])).status === 400, 'tuđi artikl se ne može odabrati');
+  ok((await knj([{ i: 0, artikl: 'D12', kolicina: 0 }])).status === 400 && (await knj([{ i: 9, artikl: 'D12', kolicina: 1 }])).status === 400, 'količina i stavka moraju biti ispravni');
+  ok((await knj([{ i: 0, artikl: 'D12', kolicina: 1 }], 'drugi@primjer.hr')).status === 400, 'drugi zakupac ne potvrđuje tuđi račun');
+  ok(db.prepare(`SELECT COUNT(*) AS n FROM skladiste_kretanja WHERE tenant_id = 't1' AND artikl_id = 'D12'`).get().n === 0, 'neispravni pokušaji ne mijenjaju skladište');
+  const ok1 = await knj([{ i: 0, artikl: 'D12', kolicina: 4.2 }, { i: 1, artikl: 'spaga', kolicina: 50 }]);
+  ok(ok1.status === 200 && ok1.d.upisano === 2, 'potvrda upisuje ulaze');
+  const kr = db.prepare(`SELECT * FROM skladiste_kretanja WHERE tenant_id = 't1' AND artikl_id = 'D12' AND vrsta = 'ulaz'`).all();
+  ok(kr.length === 1 && kr[0].kolicina === 4.2 && /2026-123/.test(kr[0].napomena) && kr[0].tko.startsWith('user:'), 'ulaz ima ispravljenu količinu, broj računa i tko je potvrdio');
+  ok(db.prepare(`SELECT izvor FROM artikli WHERE tenant_id = 't1' AND id = 'D12'`).get().izvor === 'Liupka d.o.o.', 'dobavljač se upiše u „Naručeno od” kad je prazno');
+  ok((await knj([{ i: 0, artikl: 'D12', kolicina: 4.2 }])).status === 400 && db.prepare(`SELECT COUNT(*) AS n FROM skladiste_kretanja WHERE tenant_id = 't1' AND artikl_id = 'D12' AND vrsta = 'ulaz'`).get().n === 1, 'potvrđeni račun se ne može upisati dvaput');
+  ok((await ploca('/api/nabava')).d.racuni.length === 0, 'obrađen račun više ne čeka');
+  const r2 = await spremiPrijedlog(E, 't1', (await sastavi({ ...prijepis, broj: '2026-124' }, artikli)).racun, 'mail');
+  ok((await ploca(`/api/nabava/racuni/${r2.id}/odbaci`, {})).status === 200 && (await ploca('/api/nabava')).d.racuni.length === 0, 'račun se može odbaciti bez promjene skladišta');
+  ok((await ploca(`/api/nabava/racuni/${r2.id}/knjizi`, { stavke: [{ i: 0, artikl: 'D12', kolicina: 1 }] })).status === 400, 'odbačen račun se ne upisuje');
+
+  // Čitanje s lažnim Claude API-jem
+  const pomocne = { postavke: async () => ({ limitUsd: 20 }), potroseno: async () => 0 };
+  const EX = { DB: E.DB, ANTHROPIC_API_KEY: 'test', FALLBACKS: 'ne', IZVOD_KLJUC: 'kljuc-za-test', IZVOD_ZAKUPAC: 't1' };
+  let odgovorModela = { je_racun: true, dobavljac: 'Mercator', broj: 'M-77', datum: '2026-12-12', stavke: [{ opis: 'Spaga', kolicina: 20, jedinica: 'm', sirina_cm: 0, artikl_id: 'spaga' }] }, poziva = 0, zadnjiZahtjev = null;
+  globalThis.fetch = async (u, init) => {
+    if (!/anthropic|\/v1\/messages/.test(String(u))) throw new Error(`neočekivan poziv van: ${u}`);
+    poziva++; zadnjiZahtjev = JSON.parse(init.body);
+    return new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(odgovorModela) }], usage: { input_tokens: 900, output_tokens: 120 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const pdf = 'JVBERi0xLjQK' + 'A'.repeat(100);
+  const c1 = await (await citajRacun(EX, 't1', { data: pdf, tip: 'application/pdf' }, 'ploca', pomocne)).json();
+  ok(c1.status === 'ceka' && c1.stavki === 1 && c1.prepoznato === 1, 'račun se pročita i predloži');
+  ok(zadnjiZahtjev.messages[0].content[0].type === 'document' && /spaga: Spaga/.test(zadnjiZahtjev.messages[0].content[1].text) && !JSON.stringify(zadnjiZahtjev).includes('Roza pamuk') === false, 'model dobiva PDF i popis artikala zakupca');
+  ok(!/Tuđi artikl/.test(JSON.stringify(zadnjiZahtjev)), 'model ne dobiva artikle drugog zakupca');
+  const c2 = await (await citajRacun(EX, 't1', { data: pdf, tip: 'application/pdf' }, 'mail', pomocne)).json();
+  ok(c2.status === 'vec_poznat', 'ponovljeno čitanje istog računa ne dodaje prijedlog');
+  odgovorModela = { je_racun: false, dobavljac: '', broj: '', datum: '', stavke: [] };
+  ok((await (await citajRacun(EX, 't1', { data: 'iVBORw0KGgo' + 'A'.repeat(100), tip: 'image/png' }, 'ploca', pomocne)).json()).status === 'nije_racun' && zadnjiZahtjev.messages[0].content[0].type === 'image', 'slika koja nije račun se odbaci');
+  ok((await citajRacun(EX, 't1', { data: 'nije pdf', tip: 'application/pdf' }, 'ploca', pomocne)).status === 400 && (await citajRacun(EX, 't1', { data: pdf, tip: 'text/html' }, 'ploca', pomocne)).status === 400, 'samo PDF i slike');
+  const prijeLimita = poziva;
+  ok((await citajRacun(EX, 't1', { data: pdf, tip: 'application/pdf' }, 'ploca', { postavke: async () => ({ limitUsd: 1 }), potroseno: async () => 2 })).status === 503 && poziva === prijeLimita, 'mjesečni limit zaustavlja čitanje prije poziva modela');
+  ok(db.prepare(`SELECT COUNT(*) AS n FROM pokretanja WHERE tenant_id = 't1' AND vrsta = 'racun' AND status = 'uspjeh' AND trosak_usd > 0`).get().n >= 3, 'čitanje se vodi među pokretanjima s troškom');
+  const mail = (kljuc, tijelo) => primiRacunIzMaila(new Request('https://x/racun-mail', { method: 'POST', headers: { authorization: `Bearer ${kljuc}`, 'content-type': 'application/json' }, body: JSON.stringify(tijelo) }), EX, pomocne);
+  ok((await mail('pogresan', { data: pdf, tip: 'application/pdf' })).status === 401, 'mail bez ispravnog ključa se odbija');
+  odgovorModela = { je_racun: true, dobavljac: 'Mercator', broj: 'M-78', datum: '2026-12-13', stavke: [{ opis: 'Spaga', kolicina: 10, jedinica: 'm', sirina_cm: 0, artikl_id: 'spaga' }] };
+  ok((await (await mail('kljuc-za-test', { pdf, tip: 'application/pdf' })).json()).status === 'ceka' && db.prepare(`SELECT izvor FROM nabava_racuni WHERE tenant_id = 't1' AND broj = 'M-78'`).get().izvor === 'mail', 'račun iz maila se predlaže s oznakom izvora');
+  globalThis.fetch = praviFetch;
+  // upload s ploče bez izvršitelja
+  ok((await ploca('/api/nabava/racun', { data: pdf, tip: 'application/pdf' })).status === 503, 'ploča bez izvršitelja kaže da nije spojen');
+}
