@@ -170,6 +170,13 @@ const google = {
     return ids;
   },
 
+  /** Samo čitanje: račun i valuta. Ništa se ne stvara. */
+  async provjeri(env) {
+    const d = await g(env, 'googleAds:search', { query: 'SELECT customer.descriptive_name, customer.currency_code, customer.test_account FROM customer LIMIT 1' });
+    const c = d.results?.[0]?.customer || {};
+    return { naziv: c.descriptiveName || '', valuta: c.currencyCode || null, probni: !!c.testAccount };
+  },
+
   async postavi(env, ids, aktivna) {
     await g(env, 'campaigns:mutate', { operations: [{ update: { resourceName: ids.campaign, status: aktivna ? 'ENABLED' : 'PAUSED' }, updateMask: 'status' }] });
   },
@@ -239,6 +246,11 @@ const chatgpt = {
       await spremi(ids);
     }
     return ids;
+  },
+
+  async provjeri(env) {
+    const a = await oa(env, 'GET', 'ad_account');
+    return { naziv: a.account_name || a.brand_name || a.name || '', valuta: a.currency || null };
   },
 
   async postavi(env, ids, aktivna) {
@@ -347,6 +359,11 @@ const pinterest = {
     return ids;
   },
 
+  async provjeri(env) {
+    const a = await pin(env, 'GET', pinRacun(env));
+    return { naziv: a.name || '', valuta: a.currency || null };
+  },
+
   async postavi(env, ids, aktivna) {
     const racun = pinRacun(env), status = aktivna ? 'ACTIVE' : 'PAUSED';
     if (aktivna) {
@@ -373,6 +390,19 @@ export const ADAPTERI = { google, chatgpt, pinterest };
 
 /** Kanali koje ploča vodi sama jer su pristupi upisani (Meta se dodaje u kampanje.js). */
 export const povezaniKanali = (env) => Object.keys(ADAPTERI).filter((x) => ADAPTERI[x].podeseno(env));
+
+/** Provjera spajanja, samo čitanje: za svaki kanal s upisanim pristupima kaže radi li, koji je račun i u kojoj valuti. */
+export async function provjeriSpajanja(env) {
+  const r = [];
+  for (const [kanal, a] of Object.entries(ADAPTERI)) {
+    if (!a.podeseno(env)) { r.push({ kanal, naziv: a.naziv, ok: false, spojeno: false }); continue; }
+    try {
+      const x = await a.provjeri(env);
+      r.push({ kanal, naziv: a.naziv, spojeno: true, ok: x.valuta === 'EUR', ...x, greska: x.valuta === 'EUR' ? null : `Račun je u valuti ${x.valuta || 'nepoznatoj'}; ploča radi samo s EUR.` });
+    } catch (e) { r.push({ kanal, naziv: a.naziv, spojeno: true, ok: false, greska: String(e.message || e).slice(0, 300) }); }
+  }
+  return r;
+}
 
 /** Provjera prijedloga za kanal; baca GreskaKampanje s porukom koju agent razumije. */
 export function provjeriPostavke(kanal, d, k) {

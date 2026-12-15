@@ -83,7 +83,7 @@
       '<p class="sitno" style="max-width:75ch;margin:0">Ti određuješ samo koliko mjesečno smije otići na oglase. Agent ga raspoređuje po kanalima (Meta, Google, Pinterest…), predlaže kampanje, prati što donosi uplate i prebacuje novac s onoga što ne radi na ono što radi. Ploča ne dopušta da zbroj kampanja prijeđe budžet.</p>' +
       '<div class="obrazac-b"><div class="polje"><label for="b-iznos">Mjesečni budžet (€)</label><input id="b-iznos" type="number" min="0" max="5000" step="1" inputmode="decimal" value="' + (ima ? b.mjesecno : '') + '" placeholder="npr. 150"></div>' +
       '<label class="potvrda"><input type="checkbox" id="b-samo"' + (b.samostalno ? ' checked' : '') + '> Agent smije sam pokretati kampanje unutar budžeta (bez mog klika)</label>' +
-      '<div class="kontrole"><button class="btn glavni" type="button" id="b-spremi">Spremi</button><button class="btn opasno" type="button" id="b-stop">Zaustavi sve oglase</button></div></div>' +
+      '<div class="kontrole"><button class="btn glavni" type="button" id="b-spremi">Spremi</button><button class="btn" type="button" id="b-provjeri">Provjeri spajanje</button><button class="btn opasno" type="button" id="b-stop">Zaustavi sve oglase</button></div></div>' +
       (ima ? '<div class="kap"><i style="width:' + posto + '%"></i></div><p class="sitno" style="margin:0">' + esc(mjesec) + ': raspoređeno <b>' + eur(b.obvezano) + '</b> od ' + eur(b.mjesecno) + ' · potrošeno ' + eur(b.potroseno) + ' · ostaje za nove kampanje <b>' + eur(b.preostalo) + '</b></p>' : '<p class="sitno" style="margin:0">Dok budžet nije upisan, agent ne predlaže kampanje.</p>') +
       '<p class="sitno" style="margin:0">' + kanaliTekst() + '</p>';
   }
@@ -139,6 +139,13 @@
     if (b.id === 'b-spremi') {
       b.disabled = true; javi('');
       P.api('POST', '/api/oglasi/budzet', { mjesecno: $('#b-iznos').value, samostalno: $('#b-samo').checked }).then(function () { javi('Budžet je spremljen.', 'ok'); return ucitaj(); }).catch(greska).then(function () { b.disabled = false; });
+      return;
+    }
+    if (b.id === 'b-provjeri') {
+      b.disabled = true; javi('Provjeravam (samo čitanje, ništa se ne stvara)…');
+      P.api('POST', '/api/oglasi/provjeri', {}).then(function (r) {
+        javi(r.kanali.map(function (x) { return (x.spojeno ? (x.ok ? '✓ ' : '✗ ') : '– ') + x.naziv + ': ' + (!x.spojeno ? 'pristupi nisu upisani' : x.ok ? 'radi' + (x.naziv ? '' : '') + ', račun u eurima' + (x.probni ? ' (probni račun)' : '') : x.greska); }).join('  ·  '), r.kanali.some(function (x) { return x.spojeno && !x.ok; }) ? 'greska' : 'ok');
+      }).catch(greska).then(function () { b.disabled = false; });
       return;
     }
     if (b.id === 'b-stop') {

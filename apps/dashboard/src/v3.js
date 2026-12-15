@@ -4,6 +4,7 @@ import { pregledZakazanog, pregledObveza, urediObvezu, zakazi, otkaziZakazano } 
 import { pregledWebova, spremiWeb, osvjeziWebove } from '../../../packages/poslovanje/webstranice.js';
 import { spojiPr, vratiPr, sinkronizirajPr, githubPodesen } from '../../../packages/poslovanje/github.js';
 import { pregledCjenika, spremiStavku, uvezi, zadatakObjave, parraCsv } from '../../../packages/poslovanje/cjenik.js';
+import { provjeriSpajanja } from '../../../packages/poslovanje/oglasni-kanali.js';
 import { postaviBudzet, zaustaviSve, odluciZahtjev, rucniRezultati, vodiKampanje, pregledKampanja, predloziKampanju, odluciKampanju, pokreniKampanju, pauzirajKampanju, osvjeziKampanje, javiKonverzije, googleCsv, oglasiPodeseni } from '../../../packages/poslovanje/kampanje.js';
 import { zadnjiPregledi, pregledKonkurencije, postaviStanje, dodajKonkurenta, VRSTE as VRSTE_PREGLEDA } from '../../../packages/poslovanje/pregledi.js';
 import { citajUpute, spremiUputu } from '../../../packages/poslovanje/upute.js';
@@ -146,6 +147,7 @@ export async function apiV3(request, env, u, tenant, putanja, body, h) {
     await env.DB.batch([audit(env, u, tenant, 'oglasni_budzet', 'oglasni_budzet', tenant, x.prije, x.poslije)]);
     return json({ ok: true, ...x.poslije });
   }
+  if (m === 'POST' && putanja === '/api/oglasi/provjeri') return json({ kanali: await provjeriSpajanja(env) });
   if (m === 'POST' && putanja === '/api/oglasi/zaustavi') {
     const x = await zaustaviSve(env, tenant);
     await zapis('oglasi_zaustavljeni', 'kampanje', tenant, x);

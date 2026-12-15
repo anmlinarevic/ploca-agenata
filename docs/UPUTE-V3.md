@@ -329,6 +329,8 @@ npx wrangler secret put PINTEREST_AD_ACCOUNT_ID --config apps/dashboard/wrangler
 npx wrangler secret put PINTEREST_BOARD_ID --config apps/dashboard/wrangler.jsonc
 ```
 
+**Provjera spajanja:** nakon upisa tajni na stranici Kampanje klikni **Provjeri spajanje**. To samo čita: kaže radi li pristup, koji je račun i je li u eurima. Ništa se ne stvara ni ne troši.
+
 **Prva kampanja na svakom kanalu** neka bude mala (npr. 10 €) i uz tvoj klik (samostalni način isključen). Nakon **Pokreni** otvori samu
 platformu i provjeri proračun, datume, publiku, tekst i stranicu na koju oglas vodi. Konekcije u ploči pokazuju koji su kanali spojeni.
 Integracije su pisane prema službenoj dokumentaciji, ali ih ovdje nitko nije mogao isprobati na pravom računu: ako platforma odbije neko

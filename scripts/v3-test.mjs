@@ -13,6 +13,7 @@ import { razredZa, doprinosiZa } from '../packages/poslovanje/pausal.js';
 import { zakazi, preuzmiDospjele, sljedeciRok, pregledObveza, pregledZakazanog } from '../packages/poslovanje/zakazano.js';
 import { dogadajiWebhooka, primiDogadaje, posaljiPoruku, upitiZaNacrt, spremiNacrt } from '../packages/poslovanje/poruke.js';
 import { provjeriSadrzaj, predloziStranicu, spojiPr, vratiPr, dopustenaPutanja } from '../packages/poslovanje/github.js';
+import { provjeriSpajanja } from '../packages/poslovanje/oglasni-kanali.js';
 import { predloziKampanju, odluciKampanju, pokreniKampanju, osvjeziKampanje, pregledKampanja, javiKonverzije, googleCsv, postaviBudzet, vodiKampanje, zatraziPromjenu, rucniRezultati, zaustaviSve, odluciZahtjev } from '../packages/poslovanje/kampanje.js';
 
 const ok = (c, m) => { if (!c) { console.error('PAO:', m); process.exitCode = 1; } else console.log('ok  ', m); };
@@ -354,6 +355,16 @@ ok(poz.filter((x) => x.metoda === 'PATCH').length === 3 && (await stanje(pkk.id)
 await osvjeziKampanje(C, 't1');
 ok((await stanje(pkk.id)).potroseno === 4.2 && (await stanje(pkk.id)).klikovi === 25, 'brojke Pinteresta se čitaju same');
 
+/* Provjera spajanja (samo čitanje) */
+poz = [];
+const pv = await provjeriSpajanja(C);
+ok(pv.find((x) => x.kanal === 'google').ok && pv.find((x) => x.kanal === 'chatgpt').ok && pv.find((x) => x.kanal === 'pinterest').valuta === 'EUR', 'provjera spajanja kaže da kanali rade');
+ok(poz.every((x) => x.metoda === 'GET' || x.host === 'oauth2.googleapis.com' || x.put.endsWith('googleAds:search')) && !poz.some((x) => x.put.endsWith(':mutate')), 'provjera spajanja samo čita');
+valuta = 'USD';
+ok((await provjeriSpajanja(C)).filter((x) => x.spojeno).every((x) => !x.ok && /EUR/.test(x.greska)), 'provjera javlja račun u krivoj valuti');
+valuta = 'EUR';
+ok((await provjeriSpajanja(E)).every((x) => !x.spojeno), 'bez pristupa kanal je označen kao nespojen');
+ok((await ploca('/api/oglasi/provjeri', {})).status === 200, 'ploča: provjera spajanja');
 /* Samostalno vođenje i zaustavljanje na povezanim kanalima */
 await postaviBudzet(C, 't1', { mjesecno: 2000, samostalno: true });
 const sk = await pk('ChatGPT samostalno', 'chatgpt', { slika_kljuc: 'slika1', postavke: { kontekst: ['banner s imenom'] } });
