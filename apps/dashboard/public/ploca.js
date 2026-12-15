@@ -366,7 +366,7 @@
     '.birac input[type=search]{-webkit-appearance:none;appearance:none;font:inherit;color:var(--ink);background:var(--white);padding:7px 10px;border:1px solid var(--line);border-radius:3px;width:100%;box-sizing:border-box}' +
     '.birac input[type=search]:focus{outline:none;border-color:var(--line-strong);box-shadow:0 0 0 3px var(--accent-soft)}' +
     '.birac .opcije{display:grid;max-height:260px;overflow-y:auto}' +
-    '.birac .opcije button{background:none;border:0;text-align:left;padding:8px 10px;min-height:0;border-radius:3px;cursor:pointer;font:inherit;font-size:14px;color:var(--ink);letter-spacing:0;text-transform:none;font-weight:400}' +
+    '.birac .opcije button{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;width:100%;background:none;border:0;text-align:left;padding:0 10px;min-height:36px;line-height:1.2;border-radius:3px;cursor:pointer;font:inherit;font-size:14px;color:var(--ink);letter-spacing:0;text-transform:none;font-weight:400}' +
     '.birac .opcije button:hover:not(:disabled){background:var(--accent-soft)}' +
     '.birac .opcije button[aria-current="true"]{font-weight:600;background:var(--accent-soft)}' +
     '.birac .opcije button:disabled{opacity:.45;cursor:not-allowed}' +
