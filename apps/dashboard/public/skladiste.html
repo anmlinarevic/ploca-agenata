@@ -128,7 +128,7 @@
     var upisane = tk.filter(function (a) { return a.status !== 'nepoznato'; });
     var filtri = [['paznja', 'Treba pažnju', paznja.length], ['upisane', 'Upisane', upisane.length], ['sve', 'Sve', tk.length]];
     if (st.filtar === 'paznja' && !paznja.length) st.filtar = upisane.length ? 'upisane' : 'sve';
-    $('#filtri').innerHTML = filtri.map(function (f) { return '<button type="button" class="filtar" data-filtar="' + f[0] + '" aria-pressed="' + (st.filtar === f[0]) + '">' + f[1] + ' <b>' + f[2] + '</b></button>'; }).join('');
+    $('#filtri').innerHTML = BIRAC.html({ naslov: 'Prikaži', opcije: filtri.map(function (f) { return { attr: 'data-filtar="' + f[0] + '"', tekst: f[1] + ' (' + f[2] + ')', aktivno: st.filtar === f[0] }; }) });
     var prikaz = st.filtar === 'paznja' ? paznja : st.filtar === 'upisane' ? upisane : tk;
     var max = Math.max(2, Math.max.apply(null, tk.map(function (a) { return Math.max(a.raspolozivo, a.prag || 0); })));
     $('#tkanine').innerHTML = prikaz.map(function (a) {

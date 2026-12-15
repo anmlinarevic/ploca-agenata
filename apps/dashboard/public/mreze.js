@@ -83,8 +83,8 @@
   function crtajTraku() {
     var el = $('#traka'), sel = ORD.indexOf(S.tab) >= 0 ? izabran(S.tab) : null;
     if (!sel || sel === 'sve') { el.hidden = true; el.innerHTML = ''; return; }
-    el.innerHTML = '<button class="btn malo" type="button" data-nazad="1">← Sve mreže</button><span class="plbl" style="margin-left:12px">Račun</span>' +
-      ORD.map(function (m) { return racuniMreze(m).map(function (r) { return '<button class="pchip" type="button" data-otvori="' + esc(r.id) + '" aria-pressed="' + (r.id === sel.id) + '">' + MREZE[m] + ' · ' + esc(r.naziv) + '</button>'; }).join(''); }).join('');
+    var opc = []; ORD.forEach(function (m) { racuniMreze(m).forEach(function (r) { opc.push({ attr: 'data-otvori="' + esc(r.id) + '"', tekst: MREZE[m] + ' · ' + r.naziv, aktivno: r.id === sel.id }); }); });
+    el.innerHTML = '<button class="btn malo" type="button" data-nazad="1">← Sve mreže</button>' + BIRAC.html({ naslov: 'Račun', opcije: opc });
     el.hidden = false;
   }
 
@@ -332,7 +332,7 @@
     var naziv = mj === 'doseg' ? 'Doseg (zbroj dana)' : 'Pregledi';
     var ser = seriju(rz.serija, mj, dana);
     var glava = '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-start"><div><h2>' + naziv + (dana > 1 ? (ser.korak === 1 ? ' po danu' : ' po tjednu') : '') + '</h2><span class="sitno" style="font-size:13.6px">' + dmg(S.podaci.razdoblje.od) + (dana > 1 ? ' – ' + dmg(S.podaci.razdoblje.do) : '') + '</span></div>' +
-      (bezPregleda || tt ? '' : '<label class="sitno">Mjera <select id="mjera-grafa" class="mali"><option value="pregledi"' + (mj === 'pregledi' ? ' selected' : '') + '>Pregledi</option><option value="doseg"' + (mj === 'doseg' ? ' selected' : '') + '>Doseg (zbroj dana)</option></select></label>') + '</div>';
+      (bezPregleda || tt ? '' : BIRAC.html({ naslov: 'Mjera', opcije: [{ attr: 'data-mjera="pregledi"', tekst: 'Pregledi', aktivno: mj === 'pregledi' }, { attr: 'data-mjera="doseg"', tekst: 'Doseg (zbroj dana)', aktivno: mj === 'doseg' }] })) + '</div>';
     if (dana === 1) return '<section class="kartica okvir">' + glava + '<p class="prazno">Za jedan dan nema grafa. Odaberite 7 dana ili dulje.</p></section>';
     if (ser.pts.length < 2) return '<section class="kartica okvir">' + glava + '<p class="prazno">' + (rz.dnevnoGreska ? 'Meta ne daje dnevne ' + (mj === 'pregledi' ? 'preglede' : 'brojke') + ' za ovaj račun: ' + esc(rz.dnevnoGreska) : 'Za ovo razdoblje još nema dnevnih brojki. Povijest se učitava u komadima po 30 dana, svakih 6 sati.') + '</p></section>';
     var W = 640, H = 220, L = 46, R = 12, T = 12, B = 26, pts = ser.pts, max = Math.max.apply(null, pts.map(function (p) { return p.v; })), korak = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1)))), vrh = Math.ceil(max / korak) * korak;
@@ -455,6 +455,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var d = b.dataset;
+    if (d.mjera) { S.mjera = d.mjera; crtaj(); return; }
     if (d.nazad) { S.tab = 'sve'; S.kutija = null; S.dodaj = null; S.uklanjanje = null; poruka(''); hashAzuriraj(); crtaj(); window.scrollTo({ top: 0 }); return; }
     if (d.kutija) { S.kutija = S.kutija === d.kutija ? null : d.kutija; crtaj(); return; }
     if (d.tab) { S.tab = d.tab; S.dodaj = null; S.uklanjanje = null; poruka(''); hashAzuriraj(); crtaj(); return; }

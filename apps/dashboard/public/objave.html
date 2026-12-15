@@ -20,8 +20,6 @@ main.omot { display: flex; flex-direction: column; gap: 28px; padding-block: 26p
 .plan .tekst { white-space: pre-wrap; font-size: 14.6px; line-height: 1.55; color: var(--ink-mid); max-height: 22em; overflow: auto; margin: 0; }
 .redak { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filteri { display: flex; flex-wrap: wrap; gap: 8px; }
-.filteri button { min-height: 38px; padding: 0 14px; border-radius: 3px; border: 1px solid var(--line); background: var(--white); color: var(--ink-mid); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-.filteri button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .mreza-objava { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 18px; align-items: start; }
 .objava { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .mediji { background: #1f1b24; display: flex; justify-content: center; }
@@ -137,7 +135,7 @@ details pre { white-space: pre-wrap; font: inherit; font-size: 13.8px; color: va
   function broj(st) { return podaci.objave.filter(function (o) { return o.status === st && (racunFilter === 'sve' || o.racunId === racunFilter); }).length; }
   function crtajFiltere() {
     var f = [['ceka', 'Čeka tebe', broj('ceka')], ['odobreno', 'Za objaviti', broj('odobreno')], ['vraceno', 'Vraćeno', broj('vraceno')], ['objavljeno', 'Objavljeno', broj('objavljeno')], ['sve', 'Sve', podaci.objave.filter(function (o) { return racunFilter === 'sve' || o.racunId === racunFilter; }).length]];
-    $('#filteri').innerHTML = f.map(function (x) { return '<button type="button" data-filter="' + x[0] + '" aria-pressed="' + (filter === x[0]) + '">' + x[1] + ' (' + x[2] + ')</button>'; }).join('');
+    $('#filteri').innerHTML = BIRAC.html({ naslov: 'Prikaži', opcije: f.map(function (x) { return { attr: 'data-filter="' + x[0] + '"', tekst: x[1] + ' (' + x[2] + ')', aktivno: filter === x[0] }; }) });
   }
 
   function istaIdeja(o) {
@@ -151,10 +149,10 @@ details pre { white-space: pre-wrap; font: inherit; font-size: 13.8px; color: va
     if (rs.length < 2) { el.hidden = true; el.innerHTML = ''; racunFilter = 'sve'; return; }
     if (racunFilter !== 'sve' && !racunPo(racunFilter)) racunFilter = 'sve';
     el.hidden = false;
-    el.innerHTML = '<button type="button" data-racun="sve" aria-pressed="' + (racunFilter === 'sve') + '">Svi računi</button>' + rs.map(function (r) {
+    el.innerHTML = BIRAC.html({ naslov: 'Račun', opcije: [{ attr: 'data-racun="sve"', tekst: 'Svi računi', aktivno: racunFilter === 'sve' }].concat(rs.map(function (r) {
       var n = podaci.objave.filter(function (o) { return o.racunId === r.id && o.status === 'ceka'; }).length;
-      return '<button type="button" data-racun="' + esc(r.id) + '" aria-pressed="' + (racunFilter === r.id) + '">' + esc(r.naziv) + ' · ' + esc(KANAL[r.mreza] || r.mreza) + (n ? ' (' + n + ' čeka)' : '') + '</button>';
-    }).join('');
+      return { attr: 'data-racun="' + esc(r.id) + '"', tekst: r.naziv + ' · ' + (KANAL[r.mreza] || r.mreza) + (n ? ' (' + n + ' čeka)' : ''), aktivno: racunFilter === r.id };
+    })) });
   }
   function karticaObjave(o) {
     var st = STATUS[o.status] || [o.status, 'nepoznato'];

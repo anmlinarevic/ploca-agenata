@@ -84,9 +84,9 @@
     $('#izvori').innerHTML = tablica(['Izvor', 'Leadova', 'Plaćenih', 'Prihod'], d.poIzvoru.map(function (x) { return [esc(x.izvor === '—' ? 'nepoznat' : x.izvor), x.leadova, x.placenih, eur(x.prihod)]; }), 'Još nema leadova.');
     $('#kampanje').innerHTML = tablica(['Kampanja', 'Leadova', 'Plaćenih', 'Potrošeno', 'Prihod'], d.poKampanji.map(function (x) { return [esc(x.naziv || x.kampanja_id), x.leadova, x.placenih, eur(x.trosak), eur(x.prihod)]; }), 'Nema leadova iz kampanja.');
     zadnjiPodaci = d;
-    var gf = function (tip, id, t) { return '<button type="button" class="filtar" aria-pressed="' + (fl[tip] === id) + '" data-fl="' + tip + ':' + id + '">' + t + '</button>'; };
-    $('#filtri-l').innerHTML = '<span class="sitno">STADIJ</span>' + [['otvoreni', 'Otvoreni'], ['novo', 'Novi'], ['ponuda', 'Ponuda poslana'], ['placeno', 'Plaćeni'], ['izgubljen', 'Izgubljeni'], ['svi', 'Svi']].map(function (x) { return gf('stadij', x[0], x[1]); }).join('') +
-      '<span class="sitno" style="margin-left:14px">IZVOR</span>' + [['svi', 'Svi'], ['oglasi', 'Oglasi'], ['organski', 'Organski'], ['preporuka', 'Preporuka']].map(function (x) { return gf('izvor', x[0], x[1]); }).join('');
+    var opc = function (tip, lista) { return lista.map(function (x) { return { attr: 'data-fl="' + tip + ':' + x[0] + '"', tekst: x[1], aktivno: fl[tip] === x[0] }; }); };
+    $('#filtri-l').innerHTML = BIRAC.html({ naslov: 'Stadij', opcije: opc('stadij', [['otvoreni', 'Otvoreni'], ['novo', 'Novi'], ['ponuda', 'Ponuda poslana'], ['placeno', 'Plaćeni'], ['izgubljen', 'Izgubljeni'], ['svi', 'Svi']]) }) +
+      BIRAC.html({ naslov: 'Izvor', opcije: opc('izvor', [['svi', 'Svi'], ['oglasi', 'Oglasi'], ['organski', 'Organski'], ['preporuka', 'Preporuka']]) });
     var prikaz = d.leadovi.filter(function (l) {
       return (fl.stadij === 'svi' || (fl.stadij === 'otvoreni' ? OTVORENI.indexOf(l.stadij) >= 0 : l.stadij === fl.stadij)) && (fl.izvor === 'svi' || vrstaIzvora(l) === fl.izvor);
     });

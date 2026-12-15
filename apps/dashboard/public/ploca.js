@@ -350,3 +350,53 @@
 
   window.PL = { ODJELI: ODJELI, NAZIV_ODJELA: NAZIV_ODJELA, AGENTI: AGENTI, AG: AG, odjelAgenta: odjelAgenta, ikona: ikona, otvoriKoordinatora: otvoriKoordinatora };
 })();
+
+/* Zajednički dropdown (BIRAC): isti izgled za razdoblje, račun, mrežu, filtere. Opcije su gumbi s istim data-atributima kao
+ * nekadašnji gumbi, pa postojeći rukovatelji klikova rade bez izmjene. */
+(function () {
+  'use strict';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var CSS = '.birac-red{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}' +
+    '.birac-red .plbl{font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}' +
+    'details.birac{position:relative;border:0;padding:0}' +
+    '.birac summary{list-style:none;cursor:pointer;border:1px solid var(--line-strong);border-radius:3px;background:var(--white);color:var(--ink);padding:6px 12px;font-size:14px;min-width:200px;min-height:36px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-sizing:border-box}' +
+    '.birac summary::-webkit-details-marker{display:none}.birac summary:hover{background:var(--accent-soft)}' +
+    '.birac summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
+    '.birac .popis{position:absolute;left:0;top:calc(100% + 4px);width:max(100%,260px);max-width:min(340px,86vw);background:var(--white);border:1px solid var(--line-strong);border-radius:4px;box-shadow:0 10px 28px rgba(31,27,36,.18);padding:8px;display:grid;gap:6px;z-index:40}' +
+    '.birac input[type=search]{-webkit-appearance:none;appearance:none;font:inherit;color:var(--ink);background:var(--white);padding:7px 10px;border:1px solid var(--line);border-radius:3px;width:100%;box-sizing:border-box}' +
+    '.birac input[type=search]:focus{outline:none;border-color:var(--line-strong);box-shadow:0 0 0 3px var(--accent-soft)}' +
+    '.birac .opcije{display:grid;max-height:260px;overflow-y:auto}' +
+    '.birac .opcije button{background:none;border:0;text-align:left;padding:8px 10px;min-height:0;border-radius:3px;cursor:pointer;font:inherit;font-size:14px;color:var(--ink);letter-spacing:0;text-transform:none;font-weight:400}' +
+    '.birac .opcije button:hover:not(:disabled){background:var(--accent-soft)}' +
+    '.birac .opcije button[aria-current="true"]{font-weight:600;background:var(--accent-soft)}' +
+    '.birac .opcije button:disabled{opacity:.45;cursor:not-allowed}' +
+    '.birac .nema{margin:4px 8px;font-size:13px;color:var(--ink-soft)}';
+  var st = document.createElement('style'); st.id = 'birac-css'; st.textContent = CSS; document.head.appendChild(st);
+  window.BIRAC = {
+    /* o: { naslov, trenutno (neobavezno), opcije: [{ attr: 'data-x="y"', tekst, aktivno, disabled, title }], trazi (od koliko opcija se prikazuje tražilica, zadano 7) } */
+    html: function (o) {
+      var op = o.opcije || [], akt = op.filter(function (x) { return x.aktivno; })[0] || op[0] || { tekst: '' };
+      var gumbi = op.map(function (x) {
+        return '<button type="button" ' + (x.attr || '') + (x.aktivno ? ' aria-current="true"' : '') + (x.disabled ? ' disabled' : '') + (x.title ? ' title="' + esc(x.title) + '"' : '') + '>' + esc(x.tekst) + '</button>';
+      }).join('');
+      var trazi = op.length > (o.trazi || 7) ? '<input type="search" placeholder="Traži…" aria-label="Traži" autocomplete="off">' : '';
+      return '<span class="birac-red">' + (o.naslov ? '<span class="plbl">' + esc(o.naslov) + '</span>' : '') + '<details class="birac"><summary>' + esc(o.trenutno != null ? o.trenutno : akt.tekst) + ' <span aria-hidden="true">▾</span></summary>' +
+        '<div class="popis">' + trazi + '<div class="opcije">' + gumbi + '</div><p class="nema" hidden>Nema rezultata.</p></div></details></span>';
+    }
+  };
+  document.addEventListener('click', function (e) {
+    var opt = e.target.closest('.birac .opcije button');
+    document.querySelectorAll('details.birac[open]').forEach(function (d) { if (opt ? d.contains(opt) : !d.contains(e.target)) d.open = false; });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var d = document.querySelector('details.birac[open]'); if (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); }
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target.matches || !e.target.matches('.birac input[type=search]')) return;
+    var q = e.target.value.toLowerCase(), ima = false, p = e.target.closest('.popis');
+    p.querySelectorAll('.opcije button').forEach(function (b) { var ok = b.textContent.toLowerCase().indexOf(q) >= 0; b.hidden = !ok; if (ok) ima = true; });
+    p.querySelector('.nema').hidden = ima;
+  });
+  document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('birac') && e.target.open) { var i = e.target.querySelector('input[type=search]'); if (i) i.focus(); } }, true);
+})();

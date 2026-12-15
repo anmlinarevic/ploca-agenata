@@ -111,9 +111,9 @@
       tile('Potvrđeni', svi.filter(function (u) { return u.stanje === 'potvrdjeno'; }).length) +
       tile('Prosječno do odgovora', leadMed == null ? '–' : Math.round(leadMed * 10) / 10 + ' h', 'zadnjih 28 dana') +
       '<div><span class="l">Leadovi, 28 dana</span><span class="v">' + (lead28 == null ? '–' : lead28) + '</span><a class="btn malo" href="/leadovi.html">Leadovi</a></div>';
-    var gumbF = function (k, id, t, tip) { return '<button type="button" class="filtar" aria-pressed="' + (fil[tip] === id) + '" data-f="' + tip + ':' + id + '">' + t + '</button>'; };
-    $('#filtri').innerHTML = '<span class="naslov">Prikaži</span>' + gumbF(0, 'neodgovoreni', 'Neodgovoreni', 'prikazi') + gumbF(0, 'svi', 'Svi', 'prikazi') + '<span class="razmak"></span><span class="naslov">Kanal</span>' +
-      [['svi', 'Svi'], ['email', 'Mail'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['whatsapp', 'WhatsApp']].map(function (x) { return gumbF(0, x[0], x[1] + ' (' + brojKanal(x[0]) + ')', 'kanal'); }).join('');
+    var opcKanal = [['svi', 'Svi'], ['email', 'Mail'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['whatsapp', 'WhatsApp']].map(function (x) { return { attr: 'data-f="kanal:' + x[0] + '"', tekst: x[1] + ' (' + brojKanal(x[0]) + ')', aktivno: fil.kanal === x[0] }; });
+    $('#filtri').innerHTML = BIRAC.html({ naslov: 'Prikaži', opcije: [{ attr: 'data-f="prikazi:neodgovoreni"', tekst: 'Neodgovoreni', aktivno: fil.prikazi === 'neodgovoreni' }, { attr: 'data-f="prikazi:svi"', tekst: 'Svi', aktivno: fil.prikazi === 'svi' }] }) +
+      BIRAC.html({ naslov: 'Kanal', opcije: opcKanal });
     var l = svi.filter(function (u) { return fil.kanal === 'svi' || (u.kanal || 'email') === fil.kanal; });
     var sad = l.filter(function (u) { return u.stanje === 'ceka_odgovor' || u.podsjetnik; });
     var otv = l.filter(function (u) { return sad.indexOf(u) < 0 && ZATVORENO.indexOf(u.stanje) < 0; });

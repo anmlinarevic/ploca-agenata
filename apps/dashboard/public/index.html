@@ -906,9 +906,9 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     var aktivni = svi.filter(function (z) { return z.status === 'novo' || z.status === 'u_izradi'; });
     var zatvoreni = svi.filter(function (z) { return z.status === 'gotovo' || z.status === 'odbijeno'; });
     var prikaz = U.filtarZ === 'aktivni' ? aktivni : U.filtarZ === 'gotovi' ? zatvoreni : svi;
-    $('#filtri-zadataka').innerHTML = [['aktivni', 'U tijeku', aktivni.length], ['gotovi', 'Zatvoreni', zatvoreni.length], ['svi', 'Svi', svi.length]].map(function (f) {
-      return '<button class="filtar" type="button" data-filtar-z="' + f[0] + '" aria-pressed="' + (U.filtarZ === f[0]) + '">' + f[1] + ' <b>' + f[2] + '</b></button>';
-    }).join('');
+    $('#filtri-zadataka').innerHTML = BIRAC.html({ naslov: 'Prikaži', opcije: [['aktivni', 'U tijeku', aktivni.length], ['gotovi', 'Zatvoreni', zatvoreni.length], ['svi', 'Svi', svi.length]].map(function (f) {
+      return { attr: 'data-filtar-z="' + f[0] + '"', tekst: f[1] + ' (' + f[2] + ')', aktivno: U.filtarZ === f[0] };
+    }) });
     if (!prikaz.length) {
       $('#nalozi').innerHTML = '<p class="prazno" style="padding:24px 0">' + (svi.length ? 'Nema zadataka u ovom prikazu.' : 'Još nema zadataka. Napiši koordinatoru što treba, a on će ga dati agentu.') + '</p>';
       return;
@@ -1226,10 +1226,12 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       $('#ladica-naslov').textContent = 'Čeka tebe';
       $('#ladica-opis').textContent = brojStavki(sve.length, 'stavka', 'stavke', 'stavki') + ', najvažnije prvo.';
       var odjeli = {}; sve.forEach(function (x) { odjeli[x.odjel] = 1; });
-      filtri.innerHTML = '<div class="filtar-red">' + gumb('data-l-vrsta', '', 'Sve', !LADICA.filtar) + VRSTE_SAZETAK.filter(function (v) { return sve.some(function (x) { return x.vrsta === v[0]; }); }).map(function (v) {
+      var vOpc = [{ attr: 'data-l-vrsta=""', tekst: 'Sve', aktivno: !LADICA.filtar }].concat(VRSTE_SAZETAK.filter(function (v) { return sve.some(function (x) { return x.vrsta === v[0]; }); }).map(function (v) {
         var n = sve.filter(function (x) { return x.vrsta === v[0]; }).length;
-        return gumb('data-l-vrsta', v[0], VRSTA_Z[v[0]] + ' · ' + n, LADICA.filtar === v[0]);
-      }).join('') + '</div><div class="filtar-red">' + gumb('data-l-odjel', '', 'Svi odjeli', !LADICA.odjel) + Object.keys(odjeli).map(function (o) { return gumb('data-l-odjel', o, nazivOdjela(o), LADICA.odjel === o); }).join('') + '</div>';
+        return { attr: 'data-l-vrsta="' + esc(v[0]) + '"', tekst: VRSTA_Z[v[0]] + ' · ' + n, aktivno: LADICA.filtar === v[0] };
+      }));
+      var oOpc = [{ attr: 'data-l-odjel=""', tekst: 'Svi odjeli', aktivno: !LADICA.odjel }].concat(Object.keys(odjeli).map(function (o) { return { attr: 'data-l-odjel="' + esc(o) + '"', tekst: nazivOdjela(o), aktivno: LADICA.odjel === o }; }));
+      filtri.innerHTML = '<div class="filtar-red">' + BIRAC.html({ naslov: 'Vrsta', opcije: vOpc }) + BIRAC.html({ naslov: 'Odjel', opcije: oOpc }) + '</div>';
       var l = sve.filter(function (x) { return (!LADICA.filtar || x.vrsta === LADICA.filtar) && (!LADICA.odjel || x.odjel === LADICA.odjel); });
       tijelo.innerHTML = l.length ? l.map(stavkaZ).join('') : '<p class="prazno">Ništa za ovaj filtar.</p>';
     } else {
@@ -1237,7 +1239,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       $('#ladica-naslov').textContent = 'Što su agenti napravili';
       $('#ladica-opis').textContent = brojStavki(pok.length, 'pokretanje', 'pokretanja', 'pokretanja') + ', najnovije prvo.';
       var agenti = {}; pok.forEach(function (p) { agenti[p.agent] = 1; });
-      filtri.innerHTML = '<div class="filtar-red">' + gumb('data-l-agent', '', 'Svi agenti', !LADICA.filtar) + Object.keys(agenti).map(function (id) { return gumb('data-l-agent', id, ag(id).ime, LADICA.filtar === id); }).join('') + '</div>';
+      filtri.innerHTML = '<div class="filtar-red">' + BIRAC.html({ naslov: 'Agent', opcije: [{ attr: 'data-l-agent=""', tekst: 'Svi agenti', aktivno: !LADICA.filtar }].concat(Object.keys(agenti).map(function (id) { return { attr: 'data-l-agent="' + esc(id) + '"', tekst: ag(id).ime, aktivno: LADICA.filtar === id }; })) }) + '</div>';
       var lp = pok.filter(function (p) { return !LADICA.filtar || p.agent === LADICA.filtar; });
       tijelo.innerHTML = lp.length ? lp.map(feedPokretanje).join('') : '<p class="prazno">Još nema pokretanja.</p>';
     }
@@ -1434,7 +1436,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     var lista = svi.filter(function (x) {
       return (f.stanje === '' || (f.stanje === 'otvoreno') === x.otvoreno) && (!f.vrsta || x.vrsta === f.vrsta) && (!f.odjel || x.odjel === f.odjel) && (!f.agent || x.agent === f.agent);
     });
-    function sel(id, naziv, op) { return '<div class="polje"><label for="svi-' + id + '">' + naziv + '</label><select id="svi-' + id + '" data-svi-filtar="' + id + '">' + op.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (f[id] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>'; }
+    function sel(id, naziv, op) { return BIRAC.html({ naslov: naziv, opcije: op.map(function (x) { return { attr: 'data-svi-v="' + id + '|' + esc(x[0]) + '"', tekst: x[1], aktivno: f[id] === x[0] }; }) }); }
     var agenti = {}; svi.forEach(function (x) { agenti[x.agent] = 1; });
     if (!$('#svi-filtri').dataset.gotovo || zauzet() === false) {
       $('#svi-filtri').innerHTML = sel('stanje', 'Stanje', [['otvoreno', 'Otvoreno'], ['zatvoreno', 'Gotovo i odbijeno'], ['', 'Sve']]) +
@@ -1573,6 +1575,8 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
       return;
     }
 
+    var sv = t.closest('[data-svi-v]');
+    if (sv) { var sp = sv.dataset.sviV.split('|'); U.svi[sp[0]] = sp[1]; renderSvi(); return; }
     var fz = t.closest('[data-filtar-z]');
     if (fz) { U.filtarZ = fz.dataset.filtarZ; renderZadaci(); return; }
 

@@ -79,10 +79,10 @@
     function efektivni() { return izbor.preset === 'custom' || dostupno.indexOf(izbor.preset) >= 0 ? izbor.preset : dostupno[0]; }
     function crtaj() {
       var ef = efektivni(), cust = ef === 'custom', r = izracunaj({ preset: ef, od: izbor.od, do: izbor.do, odM: izbor.odM, doM: izbor.doM }, opcije);
-      var h = '<div class="red" role="group" aria-label="Razdoblje"><span class="lbl">Razdoblje</span>' + PRESETI.map(function (p) {
+      var h = '<div class="red" role="group" aria-label="Razdoblje">' + BIRAC.html({ naslov: 'Razdoblje', trazi: 20, opcije: PRESETI.map(function (p) {
         var ok = dostupno.indexOf(p[0]) >= 0;
-        return '<button type="button" class="f" data-raz="' + p[0] + '" aria-pressed="' + (ef === p[0]) + '"' + (ok ? '' : ' disabled title="' + esc(opcije.razlog || 'Za ovaj ekran nije dostupno.') + '"') + '>' + p[1] + '</button>';
-      }).join('') + '<button type="button" class="f" data-raz="custom" aria-pressed="' + cust + '">Prilagođeno</button></div>';
+        return { attr: 'data-raz="' + p[0] + '"', tekst: p[1], aktivno: ef === p[0], disabled: !ok, title: ok ? '' : (opcije.razlog || 'Za ovaj ekran nije dostupno.') };
+      }).concat([{ attr: 'data-raz="custom"', tekst: 'Prilagođeno', aktivno: cust }]) }) + '</div>';
       if (cust) {
         var tip = opcije.mjesecno ? 'month' : 'date', lo = opcije.mjesecno ? najranije.slice(0, 7) : najranije, hi = opcije.mjesecno ? kraj.slice(0, 7) : kraj;
         var vOd = opcije.mjesecno ? izbor.odM : izbor.od, vDo = opcije.mjesecno ? izbor.doM : izbor.do;
