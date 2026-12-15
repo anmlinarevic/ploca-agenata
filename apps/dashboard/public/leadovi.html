@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Leadovi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Prodaja · <span id="zakupac"></span></span>
+        <h1>Leadovi</h1>
+      </div>
+      <div class="kontrole"><a class="btn" href="/upiti.html">Upiti</a><button class="btn glavni" type="button" id="novi">Novi lead</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <div id="razdoblje"></div>
+  <section class="kartica okvir" id="forma" hidden>
+    <h2>Novi lead (telefon, osobno, TikTok…)</h2>
+    <div class="mreza-polja">
+      <div class="polje"><label for="f-kanal">Kanal</label><select id="f-kanal"><option value="telefon">Telefon</option><option value="osobno">Osobno</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="ostalo">Ostalo</option></select></div>
+      <div class="polje"><label for="f-usluga">Usluga</label><select id="f-usluga"><option value="igraonica">Igraonica</option><option value="sivanje">Šivanje</option><option value="ostalo">Ostalo</option></select></div>
+      <div class="polje"><label for="f-izvor">Kako je čuo za nas</label><input id="f-izvor" placeholder="npr. preporuka, instagram"></div>
+    </div>
+    <div class="kontrole"><button class="btn glavni" type="button" id="spremi">Spremi</button></div>
+    <p class="sitno">Bez imena i kontakta: oni ostaju u kanalu.</p>
+  </section>
+  <section class="kartica okvir"><h2>Lijevak</h2><div id="lijevak"></div></section>
+  <div class="dvije">
+    <section class="kartica okvir"><h2>Po izvoru</h2><div id="izvori"></div></section>
+    <section class="kartica okvir"><h2>Po kampanji</h2><div id="kampanje"></div></section>
+  </div>
+  <section class="kartica okvir"><h2>Svi leadovi</h2><div id="popis"></div></section>
+  <dialog id="d"><div class="dialog-glava"><h2 id="d-naslov"></h2><button class="btn malo" type="button" id="d-zatvori">Zatvori</button></div><div class="dialog-tijelo" id="d-tijelo"></div></dialog>
+</main>
+
+<script src="zajednicko.js"></script>
+<script src="razdoblje.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  var STADIJ = { novo: 'Novo', odgovoreno: 'Odgovoreno', ponuda: 'Ponuda', prihvaceno: 'Prihvaćeno', placeno: 'Plaćeno', izgubljen: 'Izgubljen' };
+  var RAZLOG = { cijena: 'Cijena', termin: 'Termin', nema_odgovora: 'Nema odgovora', drugi_ponudac: 'Drugi ponuđač', ne_radimo: 'Ne radimo to', ostalo: 'Ostalo' };
+  var zadnje = null;
+  var opcije = function (m, sel) { return Object.keys(m).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + m[k] + '</option>'; }).join(''); };
+  function crtaj(d) {
+    var max = Math.max(1, d.lijevak[0].broj);
+    $('#lijevak').innerHTML = d.lijevak.map(function (s) { return '<div class="red"><span>' + STADIJ[s.stadij] + '</span><span><b>' + s.broj + '</b></span></div><div class="kap"><i style="width:' + Math.round(100 * s.broj / max) + '%"></i></div>'; }).join('') +
+      '<p class="sitno">Izgubljeno: ' + d.izgubljeno + ' · Prihod od plaćenih: ' + eur(d.prihod) + ' · Medijan do prvog odgovora: ' + (d.medijanOdgovoraSati == null ? '–' : d.medijanOdgovoraSati + ' h') + '</p>';
+    $('#izvori').innerHTML = tablica(['Izvor', 'Leadova', 'Plaćenih', 'Prihod'], d.poIzvoru.map(function (x) { return [esc(x.izvor === '—' ? 'nepoznat' : x.izvor), x.leadova, x.placenih, eur(x.prihod)]; }), 'Još nema leadova.');
+    $('#kampanje').innerHTML = tablica(['Kampanja', 'Leadova', 'Plaćenih', 'Potrošeno', 'Prihod'], d.poKampanji.map(function (x) { return [esc(x.naziv || x.kampanja_id), x.leadova, x.placenih, eur(x.trosak), eur(x.prihod)]; }), 'Nema leadova iz kampanja.');
+    $('#popis').innerHTML = tablica(['Lead', 'Kanal', 'Izvor', 'Stadij', 'Iznos', 'Od'], d.leadovi.map(function (l) {
+      return ['<button class="btn malo" type="button" data-lead="' + l.id + '">' + l.id + '</button>', esc(l.kanal), esc(l.kampanja || l.izvor || '–'), STADIJ[l.stadij] || l.stadij, eur(l.placeno || l.vrijednost), dmg(l.kreirano)];
+    }), 'Još nema leadova. Nastaju iz upita, poruka i ručnog unosa.');
+  }
+  function ucitaj(r) { if (r && r.od) zadnje = r; var q = zadnje ? '?od=' + zadnje.od + '&do=' + zadnje.do : ''; P.api('GET', '/api/leadovi' + q).then(crtaj).catch(greska); }
+  function detalj(id) {
+    P.api('GET', '/api/leadovi/' + id).then(function (l) {
+      var a = l.atribucija || {};
+      $('#d-naslov').textContent = l.id;
+      $('#d-tijelo').innerHTML = '<p class="sitno">Kanal ' + esc(l.kanal) + ' · izvor ' + esc(l.izvor || 'nepoznat') + (l.upit_id ? ' · <a href="/upiti.html">upit</a>' : '') + '</p>' +
+        (Object.keys(a).length ? '<p class="sitno">' + Object.keys(a).filter(function (k) { return k !== 'prvi'; }).map(function (k) { return esc(k) + ': ' + esc(a[k]); }).join(' · ') + '</p>' : '') +
+        '<div class="mreza-polja"><div class="polje"><label for="e-stadij">Stadij</label><select id="e-stadij">' + opcije(STADIJ, l.stadij) + '</select></div>' +
+        '<div class="polje"><label for="e-razlog">Razlog gubitka</label><select id="e-razlog">' + opcije(RAZLOG, l.razlog_gubitka) + '</select></div>' +
+        '<div class="polje"><label for="e-ponuda">Broj ponude (Parra)</label><input id="e-ponuda" value="' + esc(l.ponuda_broj || '') + '" placeholder="12-1-1"></div>' +
+        '<div class="polje"><label for="e-vrijednost">Vrijednost €</label><input id="e-vrijednost" type="number" min="0" step="0.01" value="' + (l.vrijednost == null ? '' : l.vrijednost) + '"></div>' +
+        '<div class="polje"><label for="e-placeno">Plaćeno €</label><input id="e-placeno" type="number" min="0" step="0.01" value="' + (l.placeno == null ? '' : l.placeno) + '"></div></div>' +
+        (l.ponuda ? '<p class="sitno">Ponuda ' + esc(l.ponuda.broj) + ': ' + esc(l.ponuda.status) + ', ' + eur(l.ponuda.iznos) + '</p>' : '') +
+        '<div class="kontrole"><button class="btn glavni" type="button" id="e-spremi" data-id="' + l.id + '">Spremi</button></div>' +
+        '<div><b>Povijest</b>' + l.dogadaji.map(function (x) { return '<div class="sitno">' + dmg(x.kad) + ' · ' + esc(x.sto) + '</div>'; }).join('') + '</div>';
+      $('#d').showModal();
+    }).catch(greska);
+  }
+  $('#popis').addEventListener('click', function (e) { var g = e.target.closest('[data-lead]'); if (g) detalj(g.getAttribute('data-lead')); });
+  $('#d-zatvori').addEventListener('click', function () { $('#d').close(); });
+  $('#d-tijelo').addEventListener('click', function (e) {
+    var g = e.target.closest('#e-spremi'); if (!g) return;
+    var st = $('#e-stadij').value, t = { stadij: st, ponuda_broj: $('#e-ponuda').value, vrijednost: $('#e-vrijednost').value, placeno: $('#e-placeno').value };
+    if (st === 'izgubljen') t.razlog = $('#e-razlog').value;
+    P.api('PUT', '/api/leadovi/' + g.getAttribute('data-id'), t).then(function () { $('#d').close(); ucitaj(); }).catch(function (x) { alert(x.message); });
+  });
+  $('#novi').addEventListener('click', function () { $('#forma').hidden = !$('#forma').hidden; });
+  $('#spremi').addEventListener('click', function () {
+    P.api('POST', '/api/leadovi', { kanal: $('#f-kanal').value, usluga: $('#f-usluga').value, izvor: $('#f-izvor').value }).then(function () { $('#forma').hidden = true; $('#f-izvor').value = ''; javi('Spremljeno.', 'ok'); ucitaj(); }).catch(greska);
+  });
+  RAZ.init($('#razdoblje'), { dostupno: ['28', '90', '180', 'ytd', '365', 'sve'], zadano: '90', onChange: ucitaj });
+})();
+</script>

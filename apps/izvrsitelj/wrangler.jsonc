@@ -24,9 +24,9 @@
     // Jedan posao istodobno i bez automatskog ponavljanja (agent troši novac).
     "consumers": [{ "queue": "ploca-pokretanja", "max_batch_size": 1, "max_concurrency": 1, "max_retries": 0 }]
   },
-  // 06:00 UTC (07:00 zimi, 08:00 ljeti): ponedjeljkom tjedni, 1. u mjesecu mjesečni pregled.
-  // Pokreće samo zakupce s postavke_json.raspored = true.
-  "triggers": { "crons": ["0 6 * * 1", "0 6 1 * *"] },
+  // Svakih 15 minuta: zakazano i nacrti odgovora; u 06:00 UTC ponedjeljkom tjedni, 1. u mjesecu mjesečni pregled.
+  // Pregled samo za zakupce s postavke_json.raspored = true. Jedan okidač, jer ih besplatni plan dopušta 5 po računu.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {
     "MODEL": "claude-sonnet-5-5",
     "EFFORT": "medium",

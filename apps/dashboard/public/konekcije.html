@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Konekcije</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Postavke · <span id="zakupac"></span></span>
+        <h1>Konekcije</h1>
+      </div>
+      <div class="kontrole"></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <section class="kartica okvir"><h2>Automatika</h2>
+    <label><input type="checkbox" id="p-raspored"> Tjedni i mjesečni pregled agenata (ponedjeljkom i 1. u mjesecu). Troši Claude API.</label>
+    <label><input type="checkbox" id="p-nacrti"> Agent Upiti sam piše nacrte odgovora. Tekst upita ide Claude API-ju, bez imena i kontakta.</label>
+    <div class="mreza-polja"><div class="polje"><label for="p-limit">Mjesečni limit potrošnje (USD)</label><input id="p-limit" type="number" min="0" max="500"></div></div>
+    <div class="kontrole"><button class="btn glavni" type="button" id="spremi">Spremi</button></div>
+  </section>
+  <section class="kartica okvir"><h2>Spojene usluge</h2><p class="sitno">Koraci za spajanje su u docs/UPUTE-V3.md. Vrijednosti ključeva se ne prikazuju.</p><div id="popis"><p class="prazno">Učitavam…</p></div></section>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  function ucitaj() {
+    P.api('GET', '/api/konekcije').then(function (d) {
+      $('#p-raspored').checked = d.postavke.raspored; $('#p-nacrti').checked = d.postavke.nacrti; $('#p-limit').value = d.postavke.limit_usd;
+      $('#popis').innerHTML = tablica(['Usluga', 'Stanje', 'Zadnje', 'Napomena'], d.konekcije.map(function (k) {
+        return ['<b>' + esc(k.naziv) + '</b>', '<span class="chip ' + (k.greska ? 'kriticno' : k.podeseno ? 'ok' : 'nepoznato') + '">' + (k.greska ? 'greška' : k.podeseno ? 'spojeno' : 'nije spojeno') + '</span>', k.zadnje ? dmg(k.zadnje) : '–', esc(k.greska || k.opis || '')];
+      }));
+    }).catch(greska);
+  }
+  $('#spremi').addEventListener('click', function () {
+    P.api('POST', '/api/postavke', { raspored: $('#p-raspored').checked, nacrti: $('#p-nacrti').checked, limit_usd: +$('#p-limit').value || 0 }).then(function () { javi('Spremljeno.', 'ok'); }).catch(greska);
+  });
+  ucitaj();
+})();
+</script>

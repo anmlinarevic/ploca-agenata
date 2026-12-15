@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Kampanje</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Marketing · <span id="zakupac"></span></span>
+        <h1>Kampanje</h1>
+      </div>
+      <div class="kontrole"><a class="btn" href="/api/kampanje/google.csv">Google konverzije (CSV)</a><button class="btn glavni" type="button" id="osvjezi">Osvježi brojke</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <p class="sitno" id="stanje">Učitavam…</p>
+  <div class="popis" id="popis"></div>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  var STATUS = { ceka: ['Čeka odobrenje', 'kriticno'], odobreno: ['Odobreno, pokreni', 'uskoro'], vraceno: ['Vraćeno', 'uskoro'], odbijeno: ['Odbijeno', 'nepoznato'], aktivna: ['Aktivna', 'ok'], pauzirana: ['Pauzirana', 'uskoro'], zavrsena: ['Završena', 'nepoznato'], greska: ['Greška', 'kriticno'] };
+  function kartica(k) {
+    var s = STATUS[k.status] || [k.status, ''], p = k.publika || {}, gumbi = '';
+    var g = function (radnja, t, gl) { return '<button class="btn' + (gl ? ' glavni' : '') + '" type="button" data-radnja="' + radnja + '" data-id="' + k.id + '">' + t + '</button>'; };
+    if (k.status === 'ceka' || k.status === 'vraceno') gumbi = g('odobri', 'Odobri strop', true) + g('vrati', 'Vrati s komentarom') + g('odbij', 'Odbij');
+    if (k.status === 'odobreno' || k.status === 'greska' || k.status === 'pauzirana') gumbi = g('pokreni', 'Pokreni', true);
+    if (k.status === 'aktivna') gumbi = g('pauziraj', 'Pauziraj');
+    var potrosnja = '<div class="kap' + (k.potroseno > k.strop ? ' preko' : '') + '"><i style="width:' + Math.min(100, Math.round(100 * k.potroseno / k.strop)) + '%"></i></div><p class="sitno">Potrošeno ' + eur(k.potroseno) + ' od ' + eur(k.strop) + ' · ' + P.broj(k.prikazi) + ' prikaza · ' + P.broj(k.klikovi) + ' klikova · ' + P.broj(k.poruke) + ' razgovora</p>';
+    return '<article class="kartica okvir"><div class="red"><h2>' + esc(k.naziv) + '</h2><span><span class="chip ' + s[1] + '">' + s[0] + '</span> <span class="chip ' + esc(k.usluga) + '">' + esc(k.usluga) + '</span></span></div>' +
+      '<p class="sitno">' + dmg(k.od) + ' – ' + dmg(k.do) + ' · ' + (k.cilj === 'poruke' ? 'poruke' : 'posjet stranici') + ' · ' + (p.cijela_hrvatska ? 'cijela Hrvatska' : (p.radijus_km || 25) + ' km od Dugog Sela') + ' · ' + (p.dob_od || 25) + '–' + (p.dob_do || 45) + ' god.</p>' +
+      (k.naslov ? '<p><b>' + esc(k.naslov) + '</b></p>' : '') + '<p style="white-space:pre-wrap">' + esc(k.tekst) + '</p>' +
+      '<p class="sitno">Zašto: ' + esc(k.razlog || '') + '</p>' +
+      (k.landing_url ? '<p class="sitno">Stranica: <a href="' + esc(k.landing_url) + '" target="_blank" rel="noopener">' + esc(k.landing_url) + '</a>' + (k.smjestaj ? ' (' + esc(k.smjestaj) + ': ' + esc(k.smjestaj_razlog || '') + ')' : '') + (k.pr_broj ? ' · prijedlog #' + k.pr_broj + ' pod <a href="/web.html">Web</a>' : '') + '</p>' : '') +
+      (k.komentar ? '<p class="sitno">Tvoj komentar: ' + esc(k.komentar) + '</p>' : '') + (k.greska ? '<p class="poruka greska">' + esc(k.greska) + '</p>' : '') +
+      (['aktivna', 'pauzirana', 'zavrsena'].indexOf(k.status) >= 0 ? potrosnja : '<p class="sitno">Strop: <b>' + eur(k.strop) + '</b></p>') +
+      (gumbi ? '<div class="kontrole">' + gumbi + '</div>' : '') + '</article>';
+  }
+  function ucitaj() {
+    P.api('GET', '/api/kampanje').then(function (d) {
+      $('#stanje').textContent = d.podeseno ? 'Meta oglasi su spojeni. Ništa se ne pokreće bez tvog klika; potrošnja nikad iznad stropa.' : 'Oglasni račun još nije spojen (vidi Konekcije i docs/UPUTE-V3.md). Prijedloge možeš odobravati, a pokretanje čeka spajanje.';
+      $('#popis').innerHTML = d.kampanje.length ? d.kampanje.map(kartica).join('') : '<p class="prazno">Nema kampanja. Predlaže ih Voditelj marketinga ili agent Oglasi.</p>';
+    }).catch(greska);
+  }
+  $('#popis').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-radnja]'); if (!b) return;
+    var r = b.getAttribute('data-radnja'), id = b.getAttribute('data-id'), put = '/api/kampanje/' + id + '/', tijelo = {};
+    if (r === 'pokreni') { if (!confirm('Pokrenuti kampanju? Od ovog trena troši novac, najviše do odobrenog stropa.')) return; put += 'pokreni'; }
+    else if (r === 'pauziraj') put += 'pauziraj';
+    else {
+      put += 'odluka'; tijelo.odluka = r;
+      if (r === 'odobri') { var s = prompt('Potrošnja najviše (€). Ostavi prazno za predloženi strop, ili upiši drugi:', ''); if (s === null) return; if (s.trim()) tijelo.strop = +s.replace(',', '.'); }
+      else { var k = prompt(r === 'vrati' ? 'Što promijeniti?' : 'Komentar (nije obavezan)', ''); if (k === null) return; tijelo.komentar = k; }
+    }
+    b.disabled = true; javi('');
+    P.api('POST', put, tijelo).then(ucitaj).catch(function (x) { b.disabled = false; greska(x); ucitaj(); });
+  });
+  $('#osvjezi').addEventListener('click', function () { javi('Čitam brojke…'); P.api('POST', '/api/kampanje/osvjezi', {}).then(function () { javi(''); ucitaj(); }).catch(greska); });
+  ucitaj();
+})();
+</script>

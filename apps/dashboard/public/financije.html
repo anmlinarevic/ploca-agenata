@@ -235,6 +235,6 @@ table.tablica { width: 100%; border-collapse: collapse; font-size: 14px; }
     }).catch(function (e) { if (moj === brojac) $('#kpi').innerHTML = '<p class="poruka greska">' + esc(e.message) + '</p>'; });
   }
 
-  RAZ.init($('#razdoblje'), { mjesecno: true, zadano: '365', dostupno: ['90', '180', '365'], razlog: 'Prihod se vodi po mjesecu isporuke, pa je najkraće razdoblje 3 mjeseca.', onChange: ucitaj });
+  RAZ.init($('#razdoblje'), { mjesecno: true, zadano: '365', dostupno: ['28', '90', '180', 'ytd', '365', 'sve'], razlog: 'Prihod se vodi po mjesecu isporuke, pa razdoblje ide po cijelim mjesecima.', onChange: ucitaj });
 })();
 </script>

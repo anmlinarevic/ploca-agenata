@@ -6,18 +6,20 @@
 import { KATEGORIJE, provjeriIzvod, izvodIzReda } from '../../../packages/poslovanje/izvodi.js';
 import { datumZagreb } from '../../../packages/poslovanje/index.js';
 
-export const AGENTI = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'materijal'];
+export const AGENTI = ['koordinator', 'marketing', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'web', 'trendovi', 'upiti', 'financije', 'materijal', 'propisi'];
 // Agenti koje izvršitelj zna pokrenuti (isti popis kao packages/agenti/index.js, bez koordinatora).
-export const IZVRSNI = ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar'];
+export const IZVRSNI = ['marketing', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'web', 'trendovi', 'financije', 'materijal', 'propisi'];
+// Voditelj marketinga raspoređuje samo marketinški posao.
+export const MARKETINSKI = ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'web', 'trendovi'];
 const MAX_ODLUKA_TJEDNO = 3;
 const MAX_ZADATAKA_DNEVNO = 12; // zadaci koje koordinator sam pokreće: strop protiv petlje koja troši novac
 // Tko smije mijenjati koji registar (čitati smiju svi s alatom dohvati_registar)
 const REGISTRI_DOZVOLE = {
-  'kljucne-rijeci': ['seo', 'koordinator'],
+  'kljucne-rijeci': ['seo', 'marketing', 'koordinator'],
   'ai-vidljivost': ['ai', 'koordinator'],
   'partneri': ['lokalno', 'koordinator'],
-  'dnevnik-odluka': ['seo', 'ai', 'sadrzaj', 'lokalno', 'koordinator'],
-  'sadrzaj-plan': ['sadrzaj', 'koordinator'],
+  'dnevnik-odluka': ['seo', 'ai', 'sadrzaj', 'lokalno', 'marketing', 'koordinator'],
+  'sadrzaj-plan': ['sadrzaj', 'marketing', 'koordinator'],
   'recenzije-predlosci': ['lokalno', 'sadrzaj', 'koordinator'],
 };
 const KONKURENT_POLJA = {
@@ -114,19 +116,20 @@ export const PISANJE = [
   },
   {
     name: 'zadaj_zadatak',
-    description: `Samo koordinator: daje zadatak agentu u pozadini (${IZVRSNI.join(', ')}). Zadatak se pokreće sam čim koordinator završi, jer ga je vlasnik već tražio ili odobrio. Agent ne vidi razgovor: opis mora sadržavati sve (što, zašto, gdje spremiti rezultat, npr. izvještaj s naslovom „…”). Ako zadatak izvršava odobrenu odluku, navedi odluka_id: odluka prelazi u izradu i zatvara se kad agent završi.`,
+    description: `Samo koordinator i voditelj marketinga: daje zadatak agentu u pozadini (koordinator: ${IZVRSNI.join(', ')}; voditelj marketinga: ${MARKETINSKI.join(', ')}). Zadatak se pokreće sam čim završiš, jer ga je vlasnik već tražio ili odobrio. Agent ne vidi razgovor: opis mora sadržavati sve (što, zašto, gdje spremiti rezultat, npr. izvještaj s naslovom „…”). Ako zadatak izvršava odobrenu odluku, navedi odluka_id: odluka prelazi u izradu i zatvara se kad agent završi.`,
     inputSchema: s({
       agent: { type: 'string', enum: IZVRSNI }, opis: { type: 'string' },
       rok: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, odluka_id: { type: 'string' },
     }, ['agent', 'opis']),
     run: async (a, ctx, env) => {
-      if (!jeKoordinator(ctx)) throw new Error('Zadatke agentima daje samo koordinator');
-      if (!IZVRSNI.includes(a.agent)) throw new Error(`Agent nije dostupan. Može: ${IZVRSNI.join(', ')}`);
+      if (!jeKoordinator(ctx) && ctx.agent !== 'marketing') throw new Error('Zadatke agentima daju samo koordinator i voditelj marketinga');
+      const smije = jeKoordinator(ctx) ? IZVRSNI : MARKETINSKI;
+      if (!smije.includes(a.agent)) throw new Error(`Agent nije dostupan. Može: ${smije.join(', ')}`);
       const opis = tekst(a.opis, 'opis', 3000, true).trim();
       if (opis.length < 15) throw new Error('Opis je prekratak: agent ne vidi razgovor, napiši cijeli zadatak');
       if (a.rok != null && !/^\d{4}-\d{2}-\d{2}$/.test(a.rok)) throw new Error('rok mora biti GGGG-MM-DD');
       const danOd = new Date(Date.now() - 864e5).toISOString();
-      const { n } = await jedan(env, `SELECT COUNT(*) AS n FROM zadaci WHERE tenant_id = ? AND zadao = 'koordinator' AND kreirano >= ?`, ctx.tenantId, danOd);
+      const { n } = await jedan(env, `SELECT COUNT(*) AS n FROM zadaci WHERE tenant_id = ? AND zadao IN ('koordinator', 'marketing') AND kreirano >= ?`, ctx.tenantId, danOd);
       if (n >= MAX_ZADATAKA_DNEVNO) throw new Error(`Ograničenje: najviše ${MAX_ZADATAKA_DNEVNO} zadataka agentima u 24 sata. Reci vlasniku da nastavljaš sutra.`);
       let odluka = null;
       if (a.odluka_id) {
@@ -137,8 +140,8 @@ export const PISANJE = [
       const z = { id: novi(), agent: a.agent, opis, rok: a.rok ?? null, kreirano: sada(), odluka_id: odluka?.id ?? null };
       const upiti = [
         env.DB.prepare(`INSERT INTO zadaci (id, tenant_id, opis, agent, rok, status, kreirano, zadao, odluka_id, automatski)
-                        VALUES (?, ?, ?, ?, ?, 'novo', ?, 'koordinator', ?, 1)`)
-          .bind(z.id, ctx.tenantId, z.opis, z.agent, z.rok, z.kreirano, z.odluka_id),
+                        VALUES (?, ?, ?, ?, ?, 'novo', ?, ?, ?, 1)`)
+          .bind(z.id, ctx.tenantId, z.opis, z.agent, z.rok, z.kreirano, ctx.agent, z.odluka_id),
         nadzor(env, ctx, 'zadaj_zadatak', 'zadaci', z.id, null, z),
       ];
       if (odluka) {
@@ -146,7 +149,7 @@ export const PISANJE = [
           .bind(`Zadano agentu: ${a.agent}.`, ctx.tenantId, odluka.id));
       }
       await env.DB.batch(upiti);
-      return { id: z.id, agent: z.agent, status: 'novo', pokrece_se: 'automatski, kad koordinator završi' };
+      return { id: z.id, agent: z.agent, status: 'novo', pokrece_se: 'automatski, kad završiš' };
     },
   },
   {

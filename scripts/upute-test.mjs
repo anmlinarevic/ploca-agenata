@@ -8,11 +8,11 @@ const DIR = 'packages/agenti';
 const upute = Object.fromEntries(readdirSync(DIR).filter((f) => f.endsWith('.md') && !['zajednicko.md', 'PREDLOZAK.md'].includes(f))
   .map((f) => [f.replace(/\.md$/, ''), readFileSync(`${DIR}/${f}`, 'utf8')]));
 const zajednicko = readFileSync(`${DIR}/zajednicko.md`, 'utf8');
-const ALAT = /`((?:dohvati|spremi|dodaj|azuriraj|upisi|oznaci|zadaj|zatrazi|predlozi|izvezi)_\w+)`/g;
+const ALAT = /`((?:dohvati|spremi|dodaj|azuriraj|upisi|oznaci|zadaj|zatrazi|predlozi|izvezi|otkazi|popis|procitaj)_\w+)`/g;
 
 for (const [agent, tekst] of Object.entries(upute)) {
   const preset = PRESETI[agent];
-  if (!preset) { ok(agent === 'oglasi' || agent === 'koordinator', `${agent}: nema preseta`); continue; }
+  if (!preset) { ok(agent === 'koordinator', `${agent}: nema preseta`); continue; }
   if (preset === '*') continue;
   const dopusteni = new Set(preset.split(','));
   const spomenuti = [...new Set([...tekst.matchAll(ALAT)].map((m) => m[1]))];

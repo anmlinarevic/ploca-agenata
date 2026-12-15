@@ -21,7 +21,7 @@ function oznakeKnjiznice(x) {
   const opis = x.opis == null || x.opis === '' ? null : String(x.opis);
   if (opis && opis.length > 500) throw new Error('opis: najviše 500 znakova');
   const imaDjece = da(x.imaDjece ?? x.djeca), pristanak = da(x.pristanak), slobodno = da(x.slobodno);
-  if (imaDjece && !pristanak && slobodno) throw new Error('Snimka s djetetom bez pristanka roditelja ne smije u objavu.');
+  if (imaDjece && !pristanak && slobodno) throw new Error('Snimka s tuđim djetetom (bez pristanka) ne smije u objavu.');
   return { usluga, opis, ima_djece: imaDjece ? 1 : 0, pristanak: pristanak ? 1 : 0, slobodno: slobodno ? 1 : 0 };
 }
 

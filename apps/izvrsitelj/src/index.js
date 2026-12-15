@@ -9,6 +9,8 @@
 import { AGENTI, LANCI } from '../../../packages/agenti/index.js';
 import { MAX_ZNAKOVA_ODGOVORA, pokreniAgenta, skrati } from './agent.js';
 import { primiIzvod } from './izvod.js';
+import { preuzmiDospjele, oznaciGresku } from '../../../packages/poslovanje/zakazano.js';
+import { upitiZaNacrt } from '../../../packages/poslovanje/poruke.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 const sada = () => new Date().toISOString();
@@ -18,24 +20,28 @@ const prvi = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStar
 const kratko = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const naziv = (agent) => AGENTI[agent]?.naziv || agent;
 const POVIJEST = 16; // zadnjih poruka razgovora koje koordinator dobiva
+const RASPOREDJIVACI = ['koordinator', 'marketing']; // agenti koji smiju davati zadatke (zadaj_zadatak)
+const SVAKIH_15_MIN = '*/15 * * * *';
 
 const jedan = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).first();
 const nadzor = (env, tenant, akcija, entitet, id, poslije) =>
   env.DB.prepare(`INSERT INTO audit_log (tenant_id, kad, akter, akcija, entitet, entitet_id, poslije_json) VALUES (?, ?, 'izvrsitelj', ?, ?, ?, ?)`)
     .bind(tenant, sada(), akcija, entitet, id, JSON.stringify(poslije));
 
-/** Koordinatorov model i effort mogu se promijeniti varijablama, bez izmjene koda. */
+/** Model i effort koordinatora i voditelja marketinga mogu se promijeniti varijablama, bez izmjene koda. */
 function definicija(env, agent) {
   const def = AGENTI[agent];
-  if (!def || agent !== 'koordinator') return def;
-  return { ...def, model: env.MODEL_KOORDINATOR || def.model, effort: env.EFFORT_KOORDINATOR || def.effort };
+  if (!def) return def;
+  if (agent === 'koordinator') return { ...def, model: env.MODEL_KOORDINATOR || def.model, effort: env.EFFORT_KOORDINATOR || def.effort };
+  if (agent === 'marketing') return { ...def, model: env.MODEL_MARKETING || env.MODEL_KOORDINATOR || def.model };
+  return def;
 }
 
 async function postavke(env, tenant) {
   const t = await jedan(env, `SELECT naziv, postavke_json FROM tenants WHERE id = ?`, tenant);
   if (!t) return null;
   const p = parse(t.postavke_json) || {};
-  return { naziv: t.naziv, limitUsd: Number.isFinite(+p.limit_usd) ? +p.limit_usd : 20, raspored: p.raspored === true };
+  return { naziv: t.naziv, limitUsd: Number.isFinite(+p.limit_usd) ? +p.limit_usd : 20, raspored: p.raspored === true, nacrti: p.nacrti === true };
 }
 
 async function potroseno(env, tenant) {
@@ -69,7 +75,7 @@ async function zatvoriZadatak(env, tenant, zadatakId, status, rezultat) {
   ]);
 }
 
-/** Zadaci koje je koordinator dao (automatski = 1) idu u red čim on završi. */
+/** Zadaci koje su koordinator ili voditelj marketinga dali (automatski = 1) idu u red čim oni završe. */
 async function pokreniAutomatske(env, tenant) {
   const { results } = await env.DB.prepare(
     `SELECT id, agent, opis FROM zadaci WHERE tenant_id = ? AND status = 'novo' AND automatski = 1 ORDER BY kreirano`,
@@ -85,13 +91,13 @@ async function pokreniAutomatske(env, tenant) {
   }
 }
 
-/** Poslije koordinatora: zadatke iz ovog pokretanja veže uz poruku ili odluku, odluku označi, pokrene zadatke.
- * U tom razdoblju radi samo ovaj koordinator (red ima jedan posao istodobno), pa su novi zadaci njegovi. */
+/** Poslije koordinatora ili voditelja marketinga: zadatke iz ovog pokretanja veže uz poruku ili odluku, odluku označi,
+ * pokrene zadatke. U tom razdoblju radi samo ovaj agent (red ima jedan posao istodobno), pa su novi zadaci njegovi. */
 async function nakonKoordinatora(env, tenant, p, pocetak, r) {
   if (p.razgovor_id || p.odluka_id) {
     await env.DB.prepare(
       `UPDATE zadaci SET razgovor_id = COALESCE(razgovor_id, ?), odluka_id = COALESCE(odluka_id, ?)
-       WHERE tenant_id = ? AND zadao = 'koordinator' AND kreirano >= ?`,
+       WHERE tenant_id = ? AND zadao IN ('koordinator', 'marketing') AND kreirano >= ?`,
     ).bind(p.razgovor_id, p.odluka_id, tenant, pocetak).run();
   }
   if (p.odluka_id) {
@@ -160,9 +166,9 @@ async function tekstOdluke(env, tenant, odlukaId) {
 async function tekstZadatka(env, tenant, zadatakId) {
   const z = await jedan(env, `SELECT opis, zadao, odluka_id FROM zadaci WHERE tenant_id = ? AND id = ?`, tenant, zadatakId);
   if (!z) return null;
-  if (z.zadao !== 'koordinator') return z.opis;
+  if (!RASPOREDJIVACI.includes(z.zadao)) return z.opis;
   const o = z.odluka_id ? await jedan(env, `SELECT naslov, prijedlog, komentar FROM odluke WHERE tenant_id = ? AND id = ?`, tenant, z.odluka_id) : null;
-  return `${z.opis}\n\n(Zadatak ti je dao koordinator; vlasnik ga je tražio ili odobrio. Radi samo ovaj zadatak, ne cijeli redoviti posao iz ` +
+  return `${z.opis}\n\n(Zadatak ti je dao ${z.zadao === 'marketing' ? 'voditelj marketinga' : 'koordinator'}; dio je vlasnikova posla. Radi samo ovaj zadatak, ne cijeli redoviti posao iz ` +
     'svojih uputa; pravila i izvore iz uputa poštuješ. Rezultat spremi alatima ploče kako piše u zadatku. ' +
     'Na kraju napiši sažetak u 3 do 5 rečenica: to vlasnik vidi na ploči.)' +
     (o ? `\nOdobrena odluka koju izvršavaš: „${o.naslov}”. Prijedlog: ${o.prijedlog || '–'}${o.komentar ? ` Komentar vlasnika: ${o.komentar}` : ''}` : '');
@@ -195,7 +201,7 @@ async function obradi(env, { pokretanje_id: id, tenant_id: tenant }) {
           ? (rezultat || 'Gotovo.')
           : `Nisam uspio odgovoriti: ${greska || status}. Pokušaj ponovno malo kasnije.`, id);
       }
-      if (p.agent === 'koordinator') await nakonKoordinatora(env, tenant, p, pocetak, { status, rezultat });
+      if (RASPOREDJIVACI.includes(p.agent)) await nakonKoordinatora(env, tenant, p, pocetak, { status, rezultat });
     } catch (e) {
       console.error('Obrada nakon pokretanja nije uspjela', id, e);
     }
@@ -224,6 +230,8 @@ async function obradi(env, { pokretanje_id: id, tenant_id: tenant }) {
       if (!zadatak) return await kraj('greska', null, 'Odluka ne postoji.');
     } else if (p.zadatak_id) {
       zadatak = await tekstZadatka(env, tenant, p.zadatak_id);
+    } else if (p.vrsta === 'nacrti') {
+      zadatak = 'Pripremi nacrte odgovora na upite koji čekaju, prema svojim uputama.';
     } else {
       zadatak = `Radi ${p.vrsta === 'pregled_mjesecni' ? 'mjesečni' : 'tjedni'} pregled prema svojim uputama. (${p.opis})`;
     }
@@ -244,6 +252,45 @@ async function obradi(env, { pokretanje_id: id, tenant_id: tenant }) {
 async function pokreniPregled(env, tenant, vrsta, izvor) {
   const [prvi_, ...ostali] = LANCI[vrsta];
   return stavi(env, { tenant, agent: prvi_, vrsta: `pregled_${vrsta}`, opis: `${izvor}, ${vrsta === 'mjesecni' ? 'mjesečni' : 'tjedni'} pregled`, lanac: ostali });
+}
+
+/** Zakazane stavke kojima je došlo vrijeme: zadaci idu agentu, podsjetnici u razgovor. */
+async function izvrsiZakazano(env, sad = new Date()) {
+  for (const z of await preuzmiDospjele(env, 'zadatak', sad)) {
+    if (!AGENTI[z.agent]) { await oznaciGresku(env, z.tenant_id, z.id, `Agent „${z.agent}” ne postoji.`); continue; }
+    const zadao = z.kreirao.startsWith('agent:') ? z.kreirao.slice(6) : 'ti';
+    const zid = novi();
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO zadaci (id, tenant_id, opis, agent, status, kreirano, zadao, automatski) VALUES (?, ?, ?, ?, 'novo', ?, ?, 1)`)
+        .bind(zid, z.tenant_id, z.opis, z.agent, sada(), zadao),
+      nadzor(env, z.tenant_id, 'zakazano_pokrenuto', 'zadaci', zid, { zakazano: z.id }),
+    ]);
+    await pokreniAutomatske(env, z.tenant_id);
+  }
+  for (const z of await preuzmiDospjele(env, 'podsjetnik', sad)) {
+    await zapisiRazgovor(env, z.tenant_id, 'ploca', `Podsjetnik: ${z.opis}`);
+  }
+}
+
+/** Nacrti odgovora na upite: samo ako je vlasnik uključio, ima upita bez nacrta i nije nedavno radilo. */
+async function stavNacrte(env, tenant, { prisilno = false } = {}) {
+  const post = await postavke(env, tenant);
+  if (!post || (!prisilno && !post.nacrti)) return null;
+  if (!(parse(env.AGENT_TOKENS) || {})[tenant]?.upiti) return null;
+  const radi = await jedan(env, `SELECT id FROM pokretanja WHERE tenant_id = ? AND agent = 'upiti' AND (status IN ('u_redu', 'radi') OR (? = 0 AND kreirano >= ?)) LIMIT 1`,
+    tenant, prisilno ? 1 : 0, new Date(Date.now() - 3600000).toISOString());
+  if (radi) return radi.id;
+  if (!(await upitiZaNacrt(env, tenant, 1)).length) return null;
+  return stavi(env, { tenant, agent: 'upiti', vrsta: 'nacrti', opis: 'Nacrti odgovora na upite' });
+}
+
+/** Tjedni ponedjeljkom i mjesečni 1. u mjesecu; ako 1. pada u ponedjeljak, samo mjesečni. */
+async function rasporedi(env, mjesecni) {
+  const { results } = await env.DB.prepare(`SELECT id FROM tenants`).all();
+  for (const t of results) {
+    const post = await postavke(env, t.id);
+    if (post?.raspored) await pokreniPregled(env, t.id, mjesecni ? 'mjesecni' : 'tjedni', 'Raspored');
+  }
 }
 
 export default {
@@ -288,6 +335,10 @@ export default {
       if (radi) return json({ greska: 'Odluka je već kod koordinatora ili agenta' }, 409);
       return json({ pokretanje_id: await stavi(env, { tenant, agent: 'koordinator', vrsta: 'odluka', opis: `Odobreno: ${kratko(o.naslov, 180)}`, odlukaId: oid }) });
     }
+    if (url.pathname === '/nacrti') {
+      const id = await stavNacrte(env, tenant, { prisilno: true });
+      return id ? json({ pokretanje_id: id }) : json({ greska: 'Nema upita bez nacrta ili agent Upiti još nema token.' }, 409);
+    }
     if (url.pathname === '/pregled') {
       const vrsta = b.vrsta === 'mjesecni' ? 'mjesecni' : 'tjedni';
       return json({ pokretanje_id: await pokreniPregled(env, tenant, vrsta, 'Ručno pokrenuto') });
@@ -301,15 +352,22 @@ export default {
     }
   },
 
-  // Cron: ponedjeljkom tjedni pregled, 1. u mjesecu mjesečni. Samo zakupci s postavke_json.raspored = true.
-  // Ako 1. u mjesecu pada u ponedjeljak, radi se samo mjesečni (obuhvaća tjedni).
+  // Cron svakih 15 minuta (jedan, zbog ograničenja broja Cron okidača): zakazane stavke i nacrti odgovora, a u 06:00 UTC
+  // ponedjeljkom tjedni i 1. u mjesecu mjesečni pregled. Pregled samo za zakupce s postavke_json.raspored = true.
   async scheduled(event, env) {
-    const mjesecni = event.cron === '0 6 1 * *';
-    if (!mjesecni && new Date(event.scheduledTime).getUTCDate() === 1) return;
-    const { results } = await env.DB.prepare(`SELECT id FROM tenants`).all();
-    for (const t of results) {
-      const post = await postavke(env, t.id);
-      if (post?.raspored) await pokreniPregled(env, t.id, mjesecni ? 'mjesecni' : 'tjedni', 'Raspored');
+    const t = new Date(event.scheduledTime);
+    if (event.cron === SVAKIH_15_MIN) {
+      await izvrsiZakazano(env, t);
+      const { results } = await env.DB.prepare(`SELECT id FROM tenants`).all();
+      for (const r of results) await stavNacrte(env, r.id);
+      if (t.getUTCHours() !== 6 || t.getUTCMinutes() !== 0) return;
+      if (t.getUTCDate() === 1) return rasporedi(env, true);
+      if (t.getUTCDay() === 1) return rasporedi(env, false);
+      return;
     }
+    // Stari zasebni okidači (testovi, ručno): isto ponašanje kao prije.
+    const mjesecni = event.cron === '0 6 1 * *';
+    if (!mjesecni && t.getUTCDate() === 1) return;
+    await rasporedi(env, mjesecni);
   },
 };

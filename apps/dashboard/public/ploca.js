@@ -37,16 +37,18 @@
     { id: 'sadrzaj', kod: 'SA', naziv: 'Sadržaj', odjeli: ['mreze'], vrsta: 'ai', opis: 'Objave, vodiči i tekstovi.' },
     { id: 'lokalno', kod: 'LO', naziv: 'Lokalno', odjeli: ['mreze', 'prodaja'], vrsta: 'ai', opis: 'Recenzije, partneri i lokalni imenici.' },
     { id: 'materijal', kod: 'NA', naziv: 'Nabava', odjeli: ['proizvodnja', 'financije'], vrsta: 'ai', opis: 'Potrošni materijal i cijene kod dobavljača.' },
-    { id: 'oglasi', kod: 'OG', naziv: 'Oglasi', odjeli: ['mreze'], vrsta: 'ai', opis: 'Uključuje se u ožujku 2027.' },
-    { id: 'claude', kod: 'CL', naziv: 'Opći zadatak', odjeli: ['web'], vrsta: 'ai', opis: 'Opći zadatak; promjene stranice radi Claude Code kao pull request.' },
+    { id: 'oglasi', kod: 'OG', naziv: 'Oglasi', odjeli: ['mreze'], vrsta: 'ai', opis: 'Predlaže plaćene kampanje; strop odobravaš ti.' },
+    { id: 'marketing', kod: 'VM', naziv: 'Voditelj marketinga', odjeli: ['mreze', 'uprava'], vrsta: 'ai', opis: 'Vodi marketing: plan, gdje ide nova stranica, mjerenje, kampanje; daje posao ostalima.' },
+    { id: 'claude', kod: 'CL', naziv: 'Opći zadatak', odjeli: ['web'], vrsta: 'ai', opis: 'Opći zadatak; koordinator ga daje agentu koji ga može napraviti.' },
     { id: 'planer', kod: 'PL', naziv: 'Planer narudžbi', odjeli: ['prodaja', 'proizvodnja'], vrsta: 'pravila', opis: 'Kalendar, kapacitet šivanja i upozorenja na rokove i naplatu. Izračun ploče, bez troška.' },
     { id: 'skladiste', kod: 'SK', naziv: 'Skladište', odjeli: ['proizvodnja'], vrsta: 'pravila', opis: 'Stanje tkanina i koliko slova još može. Izračun ploče, bez troška.' },
     { id: 'analiticar', kod: 'AM', naziv: 'Analitičar mreža', odjeli: ['mreze'], vrsta: 'ai', opis: 'Tjedno: što se na Instagramu i Facebooku promijenilo, zašto i što isprobati. Radi samo s brojkama s ploče.' },
-    { id: 'upiti', kod: 'UP', naziv: 'Upiti', odjeli: ['prodaja'], vrsta: 'pravila', opis: 'Upiti iz Gmaila na stranici Upiti: tko čeka odgovor ili uplatu i prijedlog podsjetnika. Šalje se samo na klik. Bez troška.' },
-    { id: 'trendovi', kod: 'TR', naziv: 'Trendovi', odjeli: ['mreze'], vrsta: 'planiran', opis: 'Što raste kod sličnih računa.' },
+    { id: 'upiti', kod: 'UP', naziv: 'Upiti', odjeli: ['prodaja'], vrsta: 'ai', opis: 'Priprema nacrte odgovora na upite (mail i poruke s mreža). Šalješ ih ti.' },
+    { id: 'trendovi', kod: 'TR', naziv: 'Trendovi', odjeli: ['mreze'], vrsta: 'ai', opis: 'Mjesečno: sezonske teme i formati koje vrijedi isprobati.' },
     { id: 'kreator', kod: 'KS', naziv: 'Kreator objava', odjeli: ['mreze'], vrsta: 'planiran', opis: 'Claude u zakazanim sesijama izrađuje tjedni plan i objave za TikTok; ti ih odobravaš na stranici Objave.' },
-    { id: 'financije', kod: 'FI', naziv: 'Financije', odjeli: ['financije', 'uprava'], vrsta: 'ai', bezUputa: true, opis: 'Čita izvod banke kad stigne mailom i upisuje mjesečne zbrojeve žiro računa.' },
-    { id: 'web', kod: 'RS', naziv: 'Razvoj stranice', odjeli: ['web'], vrsta: 'planiran', opis: 'Prijedlozi izmjena stranice kao pull request.' }
+    { id: 'financije', kod: 'FI', naziv: 'Financije', odjeli: ['financije', 'uprava'], vrsta: 'ai', opis: 'Mjesečna analiza prihoda, troškova, praga i rokova. Ne pomiče novac.' },
+    { id: 'web', kod: 'RS', naziv: 'Razvoj stranice', odjeli: ['web'], vrsta: 'ai', opis: 'Izmjene stranice kao pull request; spajaš ih ti.' },
+    { id: 'propisi', kod: 'PR', naziv: 'Propisi i obveze', odjeli: ['financije', 'uprava'], vrsta: 'ai', opis: 'Mjesečna provjera rokova i pragova iz službenih izvora.' }
   ];
   var AG = {}; AGENTI.forEach(function (a) { AG[a.id] = a; });
   function odjelAgenta(id) { return (AG[id] && AG[id].odjeli[0]) || 'uprava'; }
@@ -60,7 +62,8 @@
       if (h === 'napredak') return 'mreze';
       return 'pregled';
     }
-    var m = { '/prodaja.html': 'prodaja', '/skladiste.html': 'proizvodnja', '/mreze.html': 'mreze', '/objave.html': 'mreze', '/knjiznica.html': 'mreze', '/financije.html': 'financije', '/web.html': 'web', '/kalendar.html': 'kalendar', '/izvori.html': 'izvori', '/upiti.html': 'upiti' };
+    var m = { '/leadovi.html': 'leadovi', '/cjenik.html': 'cjenik', '/kampanje.html': 'kampanje', '/objave.html': 'objave', '/knjiznica.html': 'knjiznica',
+      '/zakazano.html': 'zakazano', '/propisi.html': 'propisi', '/konekcije.html': 'konekcije', '/izvjestaji.html': 'izvjestaji', '/prodaja.html': 'prodaja', '/skladiste.html': 'proizvodnja', '/mreze.html': 'mreze', '/financije.html': 'financije', '/web.html': 'web', '/kalendar.html': 'kalendar', '/izvori.html': 'izvori', '/upiti.html': 'upiti' };
     return m[p] || m[p + '.html'] || ''; // hosting skida .html (/mreze.html → /mreze)
   }
   function crtaj() {
@@ -69,10 +72,15 @@
     var el = document.getElementById('bocna-nav');
     if (!el) return;
     el.innerHTML = '<span class="nav-grupa">Uprava</span>' + veza('pregled', 'Pregled', '/', 'pregled') +
-      '<span class="nav-grupa">Odjeli</span>' + ODJELI.map(function (o) { return veza(o.id, o.naziv, o.href, o.id); }).join('') +
-      '<span class="nav-grupa">Zajedničko</span>' + '<button type="button" class="nav-gumb" data-koordinator="">' + ikona('razgovor') + '<span>Koordinator</span></button>' +
-      veza('upiti', 'Upiti', '/upiti.html', 'upiti') + veza('kalendar', 'Kalendar', '/kalendar.html', 'kalendar') + veza('svi', 'Svi zadaci', '/#svi', 'zadaci') +
-      veza('agenti', 'Agenti', '/#agenti', 'agenti') + veza('izvori', 'Izvori i pravila', '/izvori.html', 'izvori');
+      '<button type="button" class="nav-gumb" data-koordinator="">' + ikona('razgovor') + '<span>Koordinator</span></button>' + veza('izvjestaji', 'Izvještaji', '/izvjestaji.html', 'zadaci') +
+      '<span class="nav-grupa">Prodaja i novac</span>' + veza('upiti', 'Upiti', '/upiti.html', 'upiti') + veza('leadovi', 'Leadovi', '/leadovi.html', 'prodaja') +
+      veza('prodaja', 'Prodaja', '/prodaja.html', 'prodaja') + veza('cjenik', 'Cjenik', '/cjenik.html', 'financije') + veza('financije', 'Financije', '/financije.html', 'financije') +
+      '<span class="nav-grupa">Marketing</span>' + veza('mreze', 'Mreže', '/mreze.html', 'mreze') + veza('kampanje', 'Kampanje', '/kampanje.html', 'mreze') +
+      veza('objave', 'Objave', '/objave.html', 'mreze') + veza('knjiznica', 'Knjižnica', '/knjiznica.html', 'mreze') + veza('web', 'Web', '/web.html', 'web') +
+      '<span class="nav-grupa">Rad</span>' + veza('svi', 'Zadaci', '/#svi', 'zadaci') + veza('zakazano', 'Zakazano', '/zakazano.html', 'kalendar') +
+      veza('kalendar', 'Kalendar', '/kalendar.html', 'kalendar') + veza('proizvodnja', 'Proizvodnja', '/skladiste.html', 'proizvodnja') +
+      veza('propisi', 'Propisi i obveze', '/propisi.html', 'kalendar') + veza('agenti', 'Agenti', '/#agenti', 'agenti') +
+      '<span class="nav-grupa">Postavke</span>' + veza('konekcije', 'Konekcije', '/konekcije.html', 'izvori') + veza('izvori', 'Izvori i pravila', '/izvori.html', 'izvori');
   }
   function umetni() {
     if (document.getElementById('bocna')) return;

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Propisi i obveze</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Uprava · <span id="zakupac"></span></span>
+        <h1>Propisi i obveze</h1>
+      </div>
+      <div class="kontrole"><a class="btn" href="/financije.html">Financije</a></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <section class="kartica okvir"><h2>Prag paušala</h2><div id="prag"></div></section>
+  <section class="kartica okvir"><h2>Rokovi</h2><p class="sitno">Zadane rokove provjeri jednom s knjigovođom, pa klikni „Provjereno”.</p><div id="popis"><p class="prazno">Učitavam…</p></div></section>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  function ucitaj() {
+    P.api('GET', '/api/obveze').then(function (d) {
+      var p = d.prag;
+      $('#prag').innerHTML = '<div class="red"><span>Primici ove godine (s izvoda)</span><b>' + eur(p.primici) + ' od ' + eur(p.iznos) + '</b></div><div class="kap"><i style="width:' + Math.min(100, p.udio) + '%"></i></div>' +
+        '<p class="sitno">' + P.broj(p.udio) + ' % praga, ' + p.mjeseci + ' mjeseci s izvodom. Mjeseci bez izvoda nisu uključeni.</p>';
+      $('#popis').innerHTML = tablica(['Obveza', 'Sljedeći rok', 'Provjereno', ''], d.obveze.map(function (o) {
+        return ['<b>' + esc(o.naziv) + '</b><br><span class="sitno">' + esc(o.opis || '') + '</span>' + (o.izvor_url ? ' <a class="sitno" href="' + esc(o.izvor_url) + '" target="_blank" rel="noopener">izvor</a>' : ''),
+          o.rok ? dmg(o.rok) + ' <span class="chip ' + (o.dana <= 7 ? 'kriticno' : o.dana <= 30 ? 'uskoro' : 'ok') + '">' + o.dana + ' d</span>' : '–',
+          o.provjereno ? dmg(o.provjereno) : '<span class="chip nepoznato">nije</span>',
+          '<button class="btn malo" type="button" data-id="' + o.id + '" data-sto="obavljeno">Obavljeno</button> <button class="btn malo" type="button" data-id="' + o.id + '" data-sto="provjereno">Provjereno</button>'];
+      }));
+    }).catch(greska);
+  }
+  $('#popis').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sto]'); if (!b) return;
+    var t = {}; t[b.getAttribute('data-sto')] = true;
+    P.api('POST', '/api/obveze/' + b.getAttribute('data-id'), t).then(ucitaj).catch(greska);
+  });
+  ucitaj();
+})();
+</script>

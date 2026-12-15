@@ -17,7 +17,7 @@ Stanje: 26. 11. 2026. Plan: [Piccolini na TikToku](https://claude.ai/artifact/X9
 
 - Claude nema alat za odobravanje ni objavu. Token `kreator` ima samo alate za čitanje i prijedloge.
 - Materijal iz knjižnice Claude vidi i smije koristiti samo ako je označen „Smije u objave”.
-- Snimka s prepoznatljivim djetetom bez pisanog pristanka ne može biti označena za objave (provjera u API-ju i
+- Dijete se smije objaviti samo ako je vlasnikovo (kvačica „Na snimci je moje dijete”); snimka tuđeg djeteta ne može biti označena za objave (provjera u API-ju i
   `CHECK` u bazi).
 - Odobrena objava više se ne može mijenjati. Ispravak nakon odobrenja je nova objava.
 - Mediji su vidljivi samo prijavljenim korisnicima zakupca (Access), a ključevi u R2 počinju imenom zakupca.

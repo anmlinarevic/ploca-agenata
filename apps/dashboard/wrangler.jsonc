@@ -40,7 +40,13 @@
     "ACCESS_TEAM_DOMAIN": "piccolini.cloudflareaccess.com",
     "PARRA_ZAKUPAC": "piccolini",
     "META_ZAKUPAC": "piccolini",
-    "GSC_ZAKUPAC": "piccolini"
+    "GSC_ZAKUPAC": "piccolini",
+    // Web stranica i pull requestovi (GITHUB_TOKEN je tajna). GA4_SVOJSTVO: brojčani id svojstva, upiši kad ga spojiš.
+    "WEB_ZAKUPAC": "piccolini",
+    "WEB_NAZIV": "Piccolini Play",
+    "WEB_DOMENA": "piccoliniplay.hr",
+    "WEB_REPO": "anmlinarevic/Tina-Obrt",
+    "GA4_SVOJSTVO": ""
   },
   // Parra (ponude i uplate, samo čitanje) svakih 30 minuta. Tajne upisuje vlasnik u svom terminalu:
   //   npx wrangler secret put PARRA_API_KLJUC --config apps/dashboard/wrangler.jsonc
@@ -53,6 +59,7 @@
   // Google Search Console (samo čitanje) jednom dnevno, umjesto jednog kruga Parre (upute: docs/GSC-SPAJANJE.md):
   //   Get-Content kljuc.json -Raw | npx wrangler secret put GSC_KLJUC --config apps/dashboard/wrangler.jsonc
   //   npx wrangler secret put GSC_SVOJSTVO --config apps/dashboard/wrangler.jsonc   (npr. sc-domain:piccoliniplay.hr)
-  "triggers": { "crons": ["*/30 * * * *", "15 */6 * * *"] }
+  // v3 (leadovi, pull requestovi, kampanje, brojke o webu) u zasebnom krugu 7 i 37 minuta, da ima svojih 50 podzahtjeva.
+  "triggers": { "crons": ["*/30 * * * *", "15 */6 * * *", "7,37 * * * *"] }
   // Lokalno: apps/dashboard/.dev.vars s DEV_USER=tvoj@email (NIKAD u produkciji).
 }

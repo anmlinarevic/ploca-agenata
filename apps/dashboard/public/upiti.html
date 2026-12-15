@@ -30,7 +30,7 @@
         <h1>Upiti</h1>
         <span class="sitno" id="veza">Učitavam…</span>
       </div>
-      <div class="kontrole"><a class="btn" href="/prodaja.html">Prodaja</a><button class="btn glavni" type="button" id="osvjezi">Osvježi</button></div>
+      <div class="kontrole"><a class="btn" href="/prodaja.html">Prodaja</a><button class="btn" type="button" id="pripremi">Pripremi nacrte</button><button class="btn glavni" type="button" id="osvjezi">Osvježi</button></div>
     </div>
   </div>
 </header>
@@ -50,14 +50,16 @@
   var USLUGA = { igraonica: 'Igraonica', sivanje: 'Šivanje', ostalo: 'Ostalo' };
   var SLANJE = { ceka: 'čeka slanje (do 10 minuta)', preuzeto: 'poslano Gmailu, još nije potvrđeno. Provjeri poslanu poštu', poslano: 'poslano', greska: 'nije poslano', otkazano: 'otkazano' };
   var ZATVORENO = ['proslo', 'otpalo', 'nije_upit'];
+  var KANAL = { email: 'Mail', instagram: 'Instagram', facebook: 'Messenger', whatsapp: 'WhatsApp' };
   var podaci = null, otvoreni = {}, nacrti = {};
   var dana = function (n) { return n === 0 ? 'danas' : n === 1 ? 'prije 1 dan' : 'prije ' + n + ' dana'; };
   var datum = function (iso) { var d = new Date(iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
 
   function kartica(u) {
     var s = STANJE[u.stanje], zadnje = u.slanja[u.slanja.length - 1], ceka = zadnje && (zadnje.status === 'ceka' || zadnje.status === 'preuzeto');
-    var naslov = (u.ime || u.email || 'Bez imena') + (u.termin ? ' · ' + P.datum(u.termin) : '');
-    var oznake = '<span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chip ' + esc(u.usluga) + '">' + USLUGA[u.usluga] + '</span>' +
+    var mail = !u.kanal || u.kanal === 'email';
+    var naslov = (u.ime || u.email || (mail ? 'Bez imena' : KANAL[u.kanal] + ' poruka')) + (u.termin ? ' · ' + P.datum(u.termin) : '');
+    var oznake = (mail ? '' : '<span class="chip neutral">' + KANAL[u.kanal] + '</span>') + '<span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chip ' + esc(u.usluga) + '">' + USLUGA[u.usluga] + '</span>' +
       (u.doTermina != null && u.doTermina >= 0 && u.doTermina <= 14 ? '<span class="chip pozor">termin za ' + u.doTermina + ' d</span>' : '') +
       (u.podsjetnik ? '<span class="chip tamno">Vrijeme za podsjetnik</span>' : '');
     var kontakt = (u.telefon ? '<a href="tel:' + esc(u.telefon.replace(/[^\d+]/g, '')) + '">' + esc(u.telefon) + '</a>' : '') + (u.email ? '<span>' + esc(u.email) + '</span>' : '') + '<span class="sitno">zadnja poruka ' + dana(u.ceka) + '</span>';
@@ -67,12 +69,15 @@
     var slanje = zadnje ? '<p class="poruka' + (zadnje.status === 'greska' ? ' greska' : '') + '">Poruka s ploče: ' + SLANJE[zadnje.status] + (zadnje.greska ? '. ' + esc(zadnje.greska) : '') +
       (ceka ? ' <button class="btn malo" type="button" data-otkazi="' + esc(zadnje.id) + '">' + (zadnje.status === 'ceka' ? 'Otkaži' : 'Zatvori') + '</button>' : '') + '</p>' : '';
     var pisanje = '';
-    if (u.email && !ceka && ZATVORENO.indexOf(u.stanje) < 0) {
-      var vrsta = u.podsjetnik ? 'podsjetnik' : 'odgovor', pocetni = nacrti[u.id] != null ? nacrti[u.id] : (u.prijedlog || '');
-      pisanje = '<details data-pisi="' + esc(u.id) + '"' + (u.podsjetnik || otvoreni['p' + u.id] ? ' open' : '') + '><summary>' + (u.podsjetnik ? 'Prijedlog podsjetnika' : 'Napiši odgovor') + '</summary>' +
-        '<label class="sitno" for="t-' + esc(u.id) + '">Provjeri i po potrebi ispravi. Šalje se s Gmaila obrta na ' + esc(u.email) + '. Prilozi (ponuda, račun) šalju se iz Gmaila.</label>' +
+    if ((mail ? u.email : u.poruke.length) && !ceka && ZATVORENO.indexOf(u.stanje) < 0) {
+      var vrsta = u.podsjetnik ? 'podsjetnik' : 'odgovor', pocetni = nacrti[u.id] != null ? nacrti[u.id] : (u.nacrt || u.prijedlog || '');
+      var kamo = mail ? 'Šalje se s Gmaila obrta na ' + esc(u.email) + '. Prilozi (ponuda, račun) šalju se iz Gmaila.'
+        : u.mozeOdgovoriti ? 'Šalje se porukom na ' + KANAL[u.kanal] + '.' : 'Prošlo je više od 24 sata: Meta ne dopušta slanje s ploče. Kopiraj i pošalji iz aplikacije.';
+      pisanje = '<details data-pisi="' + esc(u.id) + '"' + (u.podsjetnik || u.nacrt || otvoreni['p' + u.id] ? ' open' : '') + '><summary>' + (u.podsjetnik ? 'Prijedlog podsjetnika' : u.nacrt ? 'Nacrt odgovora (agent Upiti)' : 'Napiši odgovor') + '</summary>' +
+        '<label class="sitno" for="t-' + esc(u.id) + '">Provjeri i po potrebi ispravi. ' + kamo + '</label>' +
         '<textarea id="t-' + esc(u.id) + '" data-nacrt="' + esc(u.id) + '">' + esc(pocetni) + '</textarea>' +
-        '<div class="radnje"><button class="btn glavni" type="button" data-posalji="' + esc(u.id) + '" data-vrsta="' + vrsta + '">Pošalji</button></div></details>';
+        '<div class="radnje">' + (mail || u.mozeOdgovoriti ? '<button class="btn glavni" type="button" data-posalji="' + esc(u.id) + '" data-vrsta="' + vrsta + '">Pošalji</button>' : '') +
+        '<button class="btn" type="button" data-kopiraj="' + esc(u.id) + '">Kopiraj</button></div></details>';
     }
     var o = function (oz, tekst) { return '<button class="btn malo" type="button" data-oznaka="' + oz + '" data-id="' + esc(u.id) + '">' + tekst + '</button>'; };
     var radnje = '<div class="radnje">' + (u.oznaka ? o('', 'Ukloni oznaku') : o('dogovoreno', 'Dogovoreno telefonom') + o('uplaceno', 'Uplaćeno') + o('otpalo', 'Otpalo') + o('nije_upit', 'Nije upit')) +
@@ -118,15 +123,25 @@
     var id = g.getAttribute('data-posalji');
     if (id) {
       var u = podaci.upiti.filter(function (x) { return x.id === id; })[0];
-      if (!confirm('Poslati poruku na ' + u.email + '?')) return;
+      if (!confirm('Poslati poruku na ' + (u.kanal && u.kanal !== 'email' ? KANAL[u.kanal] : u.email) + '?')) return;
       var tekst = document.getElementById('t-' + id).value;
       return radi('/api/upiti/' + id + '/posalji', { vrsta: g.getAttribute('data-vrsta'), tekst: tekst }, g);
+    }
+    if (g.hasAttribute('data-kopiraj')) {
+      var polje = document.getElementById('t-' + g.getAttribute('data-kopiraj'));
+      navigator.clipboard.writeText(polje.value).then(function () { g.textContent = 'Kopirano'; }).catch(function () { polje.select(); });
+      return;
     }
     if (g.hasAttribute('data-oznaka')) return radi('/api/upiti/' + g.getAttribute('data-id') + '/oznaka', { oznaka: g.getAttribute('data-oznaka') || null }, g);
     if (g.hasAttribute('data-otkazi')) return radi('/api/upiti-slanje/' + g.getAttribute('data-otkazi') + '/otkazi', {}, g);
     if (g.hasAttribute('data-obrisi') && confirm('Trajno obrisati ime, kontakt i poruke ovog upita s ploče? Mail u Gmailu ostaje.')) return radi('/api/upiti/' + g.getAttribute('data-obrisi') + '/obrisi', {}, g);
   });
   $('#osvjezi').addEventListener('click', ucitaj);
+  $('#pripremi').addEventListener('click', function () {
+    var g = this; g.disabled = true;
+    P.api('POST', '/api/upiti/nacrti', {}).then(function () { P.poruka($('#status'), 'Agent Upiti radi. Osvježi za minutu.'); })
+      .catch(function (e) { P.poruka($('#status'), e.message, 'greska'); }).then(function () { g.disabled = false; });
+  });
   ucitaj();
 })();
 </script>

@@ -142,6 +142,6 @@
     P.api('GET', '/api/prodaja?' + q).then(function (p) { if (moj === brojac) crtajRazdoblje(p); })
       .catch(function (e) { if (moj === brojac) $('#kpi').innerHTML = '<p class="poruka greska">' + esc(e.message) + '</p>'; });
   }
-  RAZ.init($('#razdoblje'), { dostupno: ['28', '90', '180', '365'], najmanjeDana: 7, skrijRaspon: true, razlog: 'Upiti se upisuju tjedno, a ponude se vode po tjednima, pa je najkraće razdoblje 28 dana.', onChange: ucitajRazdoblje });
+  RAZ.init($('#razdoblje'), { dostupno: ['28', '90', '180', 'ytd', '365', 'sve'], najmanjeDana: 7, skrijRaspon: true, razlog: 'Upiti se upisuju tjedno, a ponude se vode po tjednima, pa je najkraće razdoblje 28 dana.', onChange: ucitajRazdoblje });
 })();
 </script>

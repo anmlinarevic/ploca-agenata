@@ -38,7 +38,7 @@ main.omot { display: flex; flex-direction: column; gap: 28px; padding-block: 26p
       <div style="display:flex;flex-direction:column;gap:6px">
         <span class="nadnaslov">Mreže i marketing · <span id="zakupac">knjižnica</span></span>
         <h1>Knjižnica materijala</h1>
-        <span class="sitno">Tvoje snimke i fotografije za objave. Claude koristi samo ono što označiš da smije u objavu. Snimku s prepoznatljivim djetetom bez pisanog pristanka roditelja ploča ne pušta u objave.</span>
+        <span class="sitno">Tvoje snimke i fotografije za objave. Claude koristi samo ono što označiš da smije u objavu. Dijete se smije objaviti samo ako je tvoje; snimke tuđe djece ploča ne pušta u objave.</span>
       </div>
       <a class="btn" href="/objave.html">Objave</a>
     </div>
@@ -56,7 +56,7 @@ main.omot { display: flex; flex-direction: column; gap: 28px; padding-block: 26p
       <div class="polje"><label for="opis">Što je na snimci</label><input id="opis" type="text" maxlength="500" placeholder="Npr. kroj slova L, škare kroz ružičastu tkaninu"></div>
     </div>
     <label class="kvacica"><input type="checkbox" id="djeca"><span>Na snimci je prepoznatljivo dijete</span></label>
-    <label class="kvacica" id="l-pristanak" aria-disabled="true"><input type="checkbox" id="pristanak" disabled><span>Imam pisani pristanak roditelja za objavu</span></label>
+    <label class="kvacica" id="l-pristanak" aria-disabled="true"><input type="checkbox" id="pristanak" disabled><span>Na snimci je moje dijete</span></label>
     <label class="kvacica" id="l-slobodno"><input type="checkbox" id="slobodno" checked><span>Smije u objave</span></label>
     <div class="akcije"><button class="btn glavni" type="button" id="posalji">Učitaj</button></div>
     <div class="napredak" id="napredak" hidden><span id="napredak-tekst"></span><progress id="napredak-traka" max="100" value="0"></progress></div>
@@ -86,7 +86,7 @@ main.omot { display: flex; flex-direction: column; gap: 28px; padding-block: 26p
   function medij(k) { return '/api/mediji/' + k.split('/').map(encodeURIComponent).join('/') + (TEN ? '?tenant=' + encodeURIComponent(TEN) : ''); }
   function mb(b) { return (b / 1048576).toLocaleString('hr-HR', { maximumFractionDigits: 1 }) + ' MB'; }
 
-  // Dijete bez pristanka ne smije u objave: kvačice se zaključavaju.
+  // Tuđe dijete ne smije u objave: kvačice se zaključavaju.
   function uskladi(djeca, pristanak, slobodno, lp) {
     pristanak.disabled = !djeca.checked;
     if (!djeca.checked) pristanak.checked = false;
@@ -143,7 +143,7 @@ main.omot { display: flex; flex-direction: column; gap: 28px; padding-block: 26p
       : (k.mime === 'image/heic' ? '<span>HEIC fotografija</span>' : '<img loading="lazy" alt="' + esc(k.opis || k.naziv || 'Fotografija') + '" src="' + esc(medij(k.kljuc)) + '">');
     var znakovi = '<div class="redak"><span class="chip">' + esc(USLUGA[k.usluga] || k.usluga) + '</span>' +
       (k.slobodno ? '<span class="chip ok">Smije u objave</span>' : '<span class="chip nepoznato">Ne ide u objave</span>') +
-      (k.imaDjece ? '<span class="chip ' + (k.pristanak ? 'ok' : 'kriticno') + '">' + (k.pristanak ? 'Dijete, ima pristanak' : 'Dijete, bez pristanka') + '</span>' : '') + '</div>';
+      (k.imaDjece ? '<span class="chip ' + (k.pristanak ? 'ok' : 'kriticno') + '">' + (k.pristanak ? 'Moje dijete' : 'Tuđe dijete, ne objavljuje se') + '</span>' : '') + '</div>';
     var brisi = brisanje === k.id
       ? '<button class="btn malo opasno" type="button" data-brisi-potvrda="' + esc(k.id) + '">Potvrdi brisanje</button><button class="btn malo" type="button" data-odustani="1">Odustani</button>'
       : '<button class="btn malo" type="button" data-brisi="' + esc(k.id) + '">Obriši</button>';
@@ -168,7 +168,7 @@ main.omot { display: flex; flex-direction: column; gap: 28px; padding-block: 26p
       '<form data-uredi="' + esc(k.id) + '"><input type="text" name="opis" maxlength="500" aria-label="Što je na snimci" value="' + esc(k.opis || '') + '" placeholder="Što je na snimci">' +
       '<select name="usluga" aria-label="Za što je">' + Object.keys(USLUGA).map(function (u) { return '<option value="' + u + '"' + (u === k.usluga ? ' selected' : '') + '>' + USLUGA[u] + '</option>'; }).join('') + '</select>' +
       '<label class="kvacica"><input type="checkbox" name="djeca"' + (k.imaDjece ? ' checked' : '') + '><span>Prepoznatljivo dijete</span></label>' +
-      '<label class="kvacica"><input type="checkbox" name="pristanak"' + (k.pristanak ? ' checked' : '') + (k.imaDjece ? '' : ' disabled') + '><span>Pisani pristanak roditelja</span></label>' +
+      '<label class="kvacica"><input type="checkbox" name="pristanak"' + (k.pristanak ? ' checked' : '') + (k.imaDjece ? '' : ' disabled') + '><span>Na snimci je moje dijete</span></label>' +
       '<label class="kvacica"><input type="checkbox" name="slobodno"' + (k.slobodno ? ' checked' : '') + (k.imaDjece && !k.pristanak ? ' disabled' : '') + '><span>Smije u objave</span></label>' +
       '<div class="akcije"><button class="btn malo" type="submit">Spremi</button>' + brisi + '</div></form>' +
       '<span class="sitno" style="font-size:12.5px">' + esc(k.naziv || '') + ' · ' + mb(k.velicina) + ' · ' + P.datum(k.kreirano) + '</span></div></article>';

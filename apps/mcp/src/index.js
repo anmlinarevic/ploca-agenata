@@ -4,9 +4,11 @@ import { TOOLS as CITANJE, pozoviAlat } from './alati.js';
 import { PISANJE } from './alati-pisanje.js';
 import { OBJAVE, prijenos } from './alati-objave.js';
 import { POSLOVANJE } from './alati-poslovanje.js';
+import { V3 } from './alati-v3.js';
 import { primiUpite } from './upiti.js';
+import { metaWebhook } from './webhook.js';
 
-const TOOLS = [...CITANJE, ...POSLOVANJE, ...PISANJE, ...OBJAVE];
+const TOOLS = [...CITANJE, ...POSLOVANJE, ...PISANJE, ...OBJAVE, ...V3];
 
 const PROTOCOL = '2025-03-26';
 const json = (obj, status = 200) =>
@@ -34,9 +36,11 @@ async function autentificiraj(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx0) {
     const url = new URL(request.url);
     if (url.pathname === '/health') return json({ ok: true });
+    // Poruke s Instagrama, Messengera i WhatsAppa; štite ga potpis Mete i token za provjeru.
+    if (url.pathname === '/meta/webhook') return metaWebhook(request, env, ctx0);
     // Jednokratne adrese za medije objava: token u adresi zamjenjuje Bearer (izdaju ih zatrazi_ucitavanje i zatrazi_preuzimanje).
     const pr = /^\/(ucitaj|preuzmi)\/([\w-]{40,})$/.exec(url.pathname);
     if (pr) return prijenos(request, env, pr[1] === 'ucitaj' ? 'gore' : 'dolje', pr[2]);

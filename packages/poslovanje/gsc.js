@@ -43,7 +43,7 @@ const b64u = (bajtovi) => {
 };
 const tekstB64u = (t) => b64u(new TextEncoder().encode(t));
 
-function procitajKljuc(env) {
+export function procitajKljuc(env) {
   let k;
   try { k = JSON.parse(String(env.GSC_KLJUC).trim()); } catch {
     throw new GreskaGsc('GSC_KLJUC nije ispravan JSON. Upiši cijelu datoteku ključa servisnog računa (.json), vidi docs/GSC-SPAJANJE.md.');
@@ -53,7 +53,7 @@ function procitajKljuc(env) {
 }
 
 /** OAuth 2.0 za servisni račun: JWT potpisan ključem (RS256) → pristupni token na sat vremena. */
-async function pristupniToken(kljuc, tokenUrl, fetchFn, sadMs) {
+export async function pristupniToken(kljuc, tokenUrl, fetchFn, sadMs, opseg = OPSEG) {
   let kripto;
   try {
     const pem = String(kljuc.private_key).replace(/-----[A-Z ]+-----/g, '').replace(/\\n/g, '').replace(/\s+/g, '');
@@ -64,7 +64,7 @@ async function pristupniToken(kljuc, tokenUrl, fetchFn, sadMs) {
   }
   const iat = Math.floor(sadMs / 1000) - 30;
   const ulaz = `${tekstB64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${tekstB64u(JSON.stringify({
-    iss: kljuc.client_email, scope: OPSEG, aud: tokenUrl, iat, exp: iat + 3600,
+    iss: kljuc.client_email, scope: opseg, aud: tokenUrl, iat, exp: iat + 3600,
   }))}`;
   const potpis = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', kripto, new TextEncoder().encode(ulaz)));
   const odg = await fetchFn(tokenUrl, {

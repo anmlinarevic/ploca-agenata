@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="hr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Izvještaji</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="poslovanje.css">
+<style>
+  .okvir { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .okvir h2 { font-size: 21px; }
+  .red { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .popis { display: flex; flex-direction: column; gap: 12px; }
+  .skrol { overflow-x: auto; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 3px; }
+  
+</style>
+<script src="ploca.js"></script>
+
+<header class="zaglavlje">
+  <div class="omot">
+    <div class="red-zaglavlja" style="padding-bottom:18px">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="nadnaslov">Uprava · <span id="zakupac"></span></span>
+        <h1>Izvještaji</h1>
+      </div>
+      <div class="kontrole"></div>
+    </div>
+  </div>
+</header>
+
+<main class="omot">
+  <p class="poruka" id="status" aria-live="polite"></p>
+  <div class="kontrole"><select id="f-agent" class="filtar"><option value="">Svi agenti</option></select></div>
+  <section class="kartica okvir"><div id="popis"><p class="prazno">Učitavam…</p></div></section>
+  <dialog id="d"><div class="dialog-glava"><h2 id="d-naslov"></h2><button class="btn malo" type="button" id="d-zatvori">Zatvori</button></div><div class="dialog-tijelo"><pre id="d-tijelo" style="white-space:pre-wrap;font:inherit;margin:0"></pre></div></dialog>
+</main>
+
+<script src="zajednicko.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, esc = P.esc;
+  var eur = function (x) { return x == null ? '–' : P.broj(x, 2) + ' €'; };
+  var javi = function (t, v) { P.poruka($('#status'), t, v); if (t) $('#status').scrollIntoView({ block: 'nearest' }); };
+  var greska = function (e) { javi(e.message, 'greska'); };
+  var dmg = function (iso) { if (!iso) return '–'; var d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.'; };
+  var tablica = function (glava, redovi, prazno) {
+    return redovi.length ? '<div class="skrol"><table class="tablica"><thead><tr>' + glava.map(function (g) { return '<th>' + g + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      redovi.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="prazno">' + (prazno || 'Nema podataka.') + '</p>';
+  };
+  var nazivA = function (id) { return (window.PL && window.PL.AG[id] && window.PL.AG[id].naziv) || id; };
+  $('#f-agent').innerHTML += (window.PL ? window.PL.AGENTI : []).map(function (a) { return '<option value="' + a.id + '">' + esc(a.naziv) + '</option>'; }).join('');
+  function ucitaj() {
+    var a = $('#f-agent').value;
+    P.api('GET', '/api/izvjestaji' + (a ? '?agent=' + a : '')).then(function (d) {
+      $('#popis').innerHTML = tablica(['Naslov', 'Agent', 'Datum'], d.izvjestaji.map(function (x) { return ['<button class="btn malo" type="button" data-id="' + x.id + '">Otvori</button> ' + esc(x.naslov), esc(nazivA(x.agent)), dmg(x.kad)]; }), 'Još nema izvještaja.');
+    }).catch(greska);
+  }
+  $('#popis').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-id]'); if (!b) return;
+    P.api('GET', '/api/izvjestaj/' + b.getAttribute('data-id')).then(function (x) { $('#d-naslov').textContent = x.naslov; $('#d-tijelo').textContent = x.tijelo; $('#d').showModal(); }).catch(greska);
+  });
+  $('#d-zatvori').addEventListener('click', function () { $('#d').close(); });
+  $('#f-agent').addEventListener('change', ucitaj);
+  ucitaj();
+})();
+</script>

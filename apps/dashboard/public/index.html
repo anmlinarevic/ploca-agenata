@@ -635,12 +635,19 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
     ai: { kod: 'AI', ime: 'AI vidljivost', uloga: 'Spominju li nas asistenti', tkanina: '#f2cfc8', alat: 'Web pretraga', moze: 'Pretražuje web. Rezultate testova u asistentima upisuješ ti.', trosak: 'oko 0,05–0,10 USD' },
     sadrzaj: { kod: 'SA', ime: 'Sadržaj', uloga: 'Objave, vodiči, tekstovi', tkanina: '#cfe5d6', alat: 'Čita stranice', moze: 'Čita stranice i plan objava, piše nacrte.', trosak: 'oko 0,03–0,06 USD' },
     lokalno: { kod: 'LO', ime: 'Lokalno', uloga: 'Recenzije i partneri', tkanina: '#f5eee2', alat: 'Web pretraga', moze: 'Pretražuje web: sale, restorani, recenzije u okolici.', trosak: 'oko 0,05–0,10 USD' },
-    materijal: { kod: 'MA', ime: 'Materijal', uloga: 'Potrošni materijal i cijene', tkanina: '#cfe5d6', alat: 'Preko koordinatora', moze: 'Još nema vlastitog izvršitelja: zadatak preuzima koordinator u idućem pregledu.', trosak: 'kao koordinator' },
-    oglasi: { kod: 'OG', ime: 'Oglasi', uloga: 'Uključuje se u ožujku 2027.', tkanina: '#f5eee2', alat: 'Bez weba', moze: 'Bez weba. Ima smisla kad krenu plaćeni oglasi (faza Oglasi).', trosak: 'oko 0,03 USD', kasnije: 'od ožujka 2027.' },
+    materijal: { kod: 'NA', ime: 'Nabava', uloga: 'Materijal i dobavljači', tkanina: '#cfe5d6', alat: 'Web pretraga', moze: 'Gleda skladište i narudžbe, traži cijene kod dobavljača. Ne naručuje.', trosak: 'oko 0,05–0,10 USD' },
+    oglasi: { kod: 'OG', ime: 'Oglasi', uloga: 'Plaćene kampanje', tkanina: '#f5eee2', alat: 'Bez weba', moze: 'Predlaže kampanje sa stropom; pokrećeš ih ti.', trosak: 'oko 0,03 USD' },
+    marketing: { kod: 'VM', ime: 'Voditelj marketinga', uloga: 'Plan, stranice, mjerenje', tkanina: '#f2cfc8', alat: 'Ploča', moze: 'Odlučuje što se radi u marketingu i gdje ide nova stranica; daje zadatke ostalim agentima.', trosak: 'oko 0,10–0,30 USD' },
+    analiticar: { kod: 'AM', ime: 'Analitičar mreža', uloga: 'Što se promijenilo na mrežama', tkanina: '#cfe5d6', alat: 'Ploča', moze: 'Čita brojke s ploče i predlaže pokuse.', trosak: 'oko 0,03 USD' },
+    web: { kod: 'RS', ime: 'Razvoj stranice', uloga: 'Izmjene stranice', tkanina: '#f5eee2', alat: 'GitHub (pull request)', moze: 'Predlaže izmjene stranice kao pull request; spajaš ih ti.', trosak: 'oko 0,05–0,15 USD' },
+    trendovi: { kod: 'TR', ime: 'Trendovi', uloga: 'Sezonske teme', tkanina: '#f2cfc8', alat: 'Web pretraga', moze: 'Jednom mjesečno: teme i formati koje vrijedi isprobati.', trosak: 'oko 0,05–0,10 USD' },
+    upiti: { kod: 'UP', ime: 'Upiti', uloga: 'Nacrti odgovora', tkanina: '#cfe5d6', alat: 'Bez weba', moze: 'Piše nacrt odgovora; šalješ ga ti.', trosak: 'oko 0,02 USD' },
+    financije: { kod: 'FI', ime: 'Financije', uloga: 'Mjesečna analiza', tkanina: '#f5eee2', alat: 'Ploča', moze: 'Prihodi, troškovi, prag i rokovi. Ne pomiče novac.', trosak: 'oko 0,05 USD' },
+    propisi: { kod: 'PR', ime: 'Propisi i obveze', uloga: 'Rokovi i pragovi', tkanina: '#f2cfc8', alat: 'Web pretraga', moze: 'Provjerava rokove i pragove na službenim izvorima.', trosak: 'oko 0,05–0,10 USD' },
     claude: { kod: 'CL', ime: 'Claude', uloga: 'Opći zadatak', tkanina: '#ffffff', alat: 'Preko koordinatora', moze: 'Opći zadatak: pokreće ga koordinator, a promjene stranice radi Claude Code kao PR.', trosak: 'oko 0,03 USD' },
     ti: { kod: 'TI', ime: 'Ti', tkanina: '#ffffff' }
   };
-  var ULOGE = ['koordinator', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'materijal', 'oglasi'];
+  var ULOGE = ['koordinator', 'marketing', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'trendovi', 'web', 'upiti', 'financije', 'materijal', 'propisi'];
   var PRIO = { 1: 'Hitno', 2: 'Ovaj tjedan', 3: 'Može čekati' };
   var KORACI = ['Zadano', 'U redu', 'Agent radi', 'Gotovo'];
   var IZVORI = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['google', 'Google'], ['ai', 'AI asistent'], ['preporuka', 'Preporuka'], ['ostalo', 'Ostalo']];
@@ -657,20 +664,20 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
   /* Odjeli: agenti (kod, ime, tkanina, radi li već), u kojoj fazi dolazi ostatak, kamo vodi klik. */
   var R_ = '#f2cfc8', M_ = '#cfe5d6', K_ = '#f5eee2';
   var ODJELI = [
-    { id: 'uprava', naziv: 'Uprava', opis: 'Sažetak tjedna, rokovi, financije', link: '#odluke', uloga: 'koordinator', faza: 'Voditelj radi · Financije u fazi F',
-      agenti: [['VO', 'Voditelj (Koordinator)', R_, 1], ['FI', 'Financije', K_, 0]] },
-    { id: 'prodaja', naziv: 'Prodaja', opis: 'Upiti i narudžbe', link: '/kalendar.html', faza: 'Planer radi · Upiti u fazi D',
-      agenti: [['UP', 'Upiti', M_, 0], ['PL', 'Planer narudžbi', R_, 1]] },
-    { id: 'proizvodnja', naziv: 'Proizvodnja', opis: 'Skladište i nabava', link: '/skladiste.html', faza: 'Skladište radi · Nabava čeka popis dobavljača',
-      agenti: [['SK', 'Skladište', K_, 1], ['NA', 'Nabava', M_, 0]] },
-    { id: 'mreze', naziv: 'Društvene mreže', opis: 'Instagram, Facebook, TikTok', link: '/mreze.html', faza: 'Faza C (analitika) i E (video)',
-      agenti: [['AN', 'Analitičar mreža', R_, 0], ['TR', 'Trendovi', M_, 0], ['KR', 'Kreator sadržaja', K_, 0]] },
-    { id: 'marketing', naziv: 'Marketing', opis: 'SEO, AI, lokalno, sadržaj, konkurencija', link: '#odluke', faza: 'Radi · Oglasi od ožujka 2027.',
-      agenti: [['KN', 'Konkurencija', M_, 1], ['SEO', 'SEO', K_, 1], ['AI', 'AI vidljivost', R_, 1], ['SA', 'Sadržaj', M_, 1], ['LO', 'Lokalno', K_, 1], ['OG', 'Oglasi', K_, 0]] },
-    { id: 'web', naziv: 'Web', opis: 'Stranica i konfigurator', link: '#zadaci', faza: 'Faza F',
-      agenti: [['WEB', 'Razvoj stranice', R_, 0]] }
+    { id: 'uprava', naziv: 'Uprava', opis: 'Sažetak tjedna, rokovi, financije', link: '#odluke', uloga: 'koordinator', faza: 'Radi',
+      agenti: [['VO', 'Voditelj (Koordinator)', R_, 1], ['FI', 'Financije', K_, 1], ['PR', 'Propisi i obveze', M_, 1]] },
+    { id: 'prodaja', naziv: 'Prodaja', opis: 'Upiti, leadovi i narudžbe', link: '/leadovi.html', faza: 'Radi',
+      agenti: [['UP', 'Upiti', M_, 1], ['PL', 'Planer narudžbi', R_, 1]] },
+    { id: 'proizvodnja', naziv: 'Proizvodnja', opis: 'Skladište i nabava', link: '/skladiste.html', faza: 'Radi',
+      agenti: [['SK', 'Skladište', K_, 1], ['NA', 'Nabava', M_, 1]] },
+    { id: 'mreze', naziv: 'Društvene mreže', opis: 'Instagram, Facebook, TikTok', link: '/mreze.html', faza: 'Radi',
+      agenti: [['AM', 'Analitičar mreža', R_, 1], ['TR', 'Trendovi', M_, 1], ['KS', 'Kreator sadržaja', K_, 0]] },
+    { id: 'marketing', naziv: 'Marketing', opis: 'Strategija, kampanje, SEO, sadržaj, konkurencija', link: '/kampanje.html', faza: 'Radi',
+      agenti: [['VM', 'Voditelj marketinga', R_, 1], ['KN', 'Konkurencija', M_, 1], ['SEO', 'SEO', K_, 1], ['AI', 'AI vidljivost', R_, 1], ['SA', 'Sadržaj', M_, 1], ['LO', 'Lokalno', K_, 1], ['OG', 'Oglasi', K_, 1]] },
+    { id: 'web', naziv: 'Web', opis: 'Stranica i konfigurator', link: '/web.html', faza: 'Radi kad je GitHub spojen',
+      agenti: [['RS', 'Razvoj stranice', R_, 1]] }
   ];
-  var AGENTI_MARKETINGA = ['konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi'];
+  var AGENTI_MARKETINGA = ['marketing', 'konkurencija', 'seo', 'ai', 'sadrzaj', 'lokalno', 'oglasi', 'analiticar', 'trendovi'];
   var VRSTA_ODJEL = { naplata: 'prodaja', opcija: 'prodaja', termin: 'prodaja', rok: 'prodaja', plan: 'prodaja', sukob: 'prodaja', kapacitet: 'proizvodnja', skladiste: 'proizvodnja', inventura: 'proizvodnja' };
   /* Retci usporedbe bannera: ključ u usporedba, naziv, što je bolje (niže/više/ništa) */
   var ATRIBUTI = [
@@ -1327,7 +1334,7 @@ section[data-pogled="pregled"], section[data-pogled="svi"] { gap: 24px; }
 
     // lijevak: razdoblje je isti filter kao na ostalim ekranima (upiti se upisuju tjedno pa je najkraće 28 dana)
     if (!lijevakRaz) {
-      lijevakRaz = RAZ.init($('#u-razdoblje'), { dostupno: ['28', '90', '180', '365'], najmanjeDana: 7, skrijRaspon: true, razlog: 'Upiti se upisuju tjedno, pa je najkraće razdoblje 28 dana.', onChange: ucitajLijevak });
+      lijevakRaz = RAZ.init($('#u-razdoblje'), { dostupno: ['28', '90', '180', 'ytd', '365', 'sve'], najmanjeDana: 7, skrijRaspon: true, razlog: 'Upiti se upisuju tjedno, pa je najkraće razdoblje 28 dana.', onChange: ucitajLijevak });
     }
 
     // ovaj tjedan

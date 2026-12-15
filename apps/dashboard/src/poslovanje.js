@@ -12,6 +12,7 @@ import { GreskaTiktoka, zapocniPrijavu, zavrsiPrijavu, sinkronizirajTiktok, odsp
 import { pregledFinancija } from '../../../packages/poslovanje/financije.js';
 import { urediStavku } from '../../../packages/poslovanje/troskovi.js';
 import { pregledUpita, zakaziSlanje, otkaziSlanje, oznaciUpit, obrisiUpit } from '../../../packages/poslovanje/upiti.js';
+import { posaljiPoruku } from '../../../packages/poslovanje/poruke.js';
 import { pregledProdaje } from '../../../packages/poslovanje/prodaja.js';
 import { gscPodesen, sinkronizirajGsc, pregledWeba } from '../../../packages/poslovanje/gsc.js';
 
@@ -108,7 +109,12 @@ export async function apiPoslovanje(request, env, u, tenant, putanja, body, h) {
   if (m === 'POST' && (r = /^\/api\/upiti\/([\w-]+)\/(posalji|oznaka|obrisi)$/.exec(putanja))) {
     const [, id, radnja] = r;
     let zapis = null;
-    if (radnja === 'posalji') { const s = await zakaziSlanje(env, tenant, id, u.id, body); zapis = { vrsta: body.vrsta, slanje: s.id }; }
+    if (radnja === 'posalji') {
+      // mail šalje Gmail skripta; poruke s mreža odmah idu preko Mete
+      const kanal = (await env.DB.prepare(`SELECT kanal FROM upiti WHERE tenant_id = ? AND id = ?`).bind(tenant, id).first())?.kanal ?? 'email';
+      const s = kanal === 'email' ? await zakaziSlanje(env, tenant, id, u.id, body) : await posaljiPoruku(env, tenant, id, u.id, body.tekst);
+      zapis = { vrsta: body.vrsta, kanal, slanje: s.id };
+    }
     else if (radnja === 'oznaka') { await oznaciUpit(env, tenant, id, body.oznaka ?? null); zapis = { oznaka: body.oznaka ?? null }; }
     else await obrisiUpit(env, tenant, id);
     await env.DB.batch([audit(env, u, tenant, `upit_${radnja}`, 'upiti', id, null, zapis)]);
