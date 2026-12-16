@@ -14,7 +14,7 @@ import { zakazi, preuzmiDospjele, sljedeciRok, pregledObveza, pregledZakazanog }
 import { dogadajiWebhooka, primiDogadaje, posaljiPoruku, upitiZaNacrt, spremiNacrt } from '../packages/poslovanje/poruke.js';
 import { provjeriSadrzaj, predloziStranicu, spojiPr, vratiPr, dopustenaPutanja } from '../packages/poslovanje/github.js';
 import { provjeriSpajanja } from '../packages/poslovanje/oglasni-kanali.js';
-import { predloziKampanju, odluciKampanju, pokreniKampanju, osvjeziKampanje, pregledKampanja, javiKonverzije, googleCsv, postaviBudzet, vodiKampanje, zatraziPromjenu, rucniRezultati, zaustaviSve, odluciZahtjev } from '../packages/poslovanje/kampanje.js';
+import { predloziKampanju, odluciKampanju, pokreniKampanju, osvjeziKampanje, pregledKampanja, javiKonverzije, googleCsv, postaviBudzet, vodiKampanje, zatraziPromjenu, rucniRezultati, zaustaviSve, odluciZahtjev, profilOglasa } from '../packages/poslovanje/kampanje.js';
 
 const ok = (c, m) => { if (!c) { console.error('PAO:', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const baca = async (f, re, m) => { try { await f(); ok(false, `${m} (nije bacilo grešku)`); } catch (e) { ok(re.test(e.message), `${m} (${e.message})`); } };
@@ -248,6 +248,25 @@ ok(zs.pauzirano >= 1 && !(await pregledKampanja(M, 't1')).budzet.samostalno && !
 spend = '29.9';
 ok((await ploca('/api/oglasi/budzet', { mjesecno: -5 })).status === 400 && (await ploca('/api/oglasi/budzet', { mjesecno: 120, samostalno: false })).status === 200 && (await ploca('/api/kampanje')).d.budzet.mjesecno === 120, 'ploča: budžet se sprema, loš iznos se odbija');
 ok((await ploca('/api/oglasi/zaustavi', {})).status === 200, 'ploča: zaustavi sve');
+{
+  // Igraonica se oglašava sa svoje stranice i svog Instagrama; banneri s glavnih.
+  const M2 = { ...M, META_IG_OGLASA: '7', META_STRANICA_IGRAONICA: '5', META_IG_IGRAONICA: '6' };
+  const ki = await predloziKampanju(M2, 't1', { ...prijedlog, naziv: 'Igraonica objava', usluga: 'igraonica', strop: 30, objava_kanal: 'instagram', objava_id: 'ig9' }, 'oglasi');
+  if (ki.status !== 'odobreno') await odluciKampanju(M2, 't1', ki.id, { odluka: 'odobri', strop: 30 }, 'u1');
+  meta = [];
+  await pokreniKampanju(M2, 't1', ki.id);
+  const kr = meta.find((x) => x.put === 'act_1/adcreatives')?.tijelo;
+  ok(kr && kr.object_id === '5' && kr.instagram_user_id === '6', 'oglas za igraonicu ide sa stranice i Instagrama igraonice');
+  const ks = await predloziKampanju(M2, 't1', { ...prijedlog, naziv: 'Banner novi', usluga: 'sivanje', strop: 30 }, 'oglasi');
+  if (ks.status !== 'odobreno') await odluciKampanju(M2, 't1', ks.id, { odluka: 'odobri', strop: 30 }, 'u1');
+  meta = [];
+  await pokreniKampanju(M2, 't1', ks.id);
+  const ss = meta.find((x) => x.put === 'act_1/adcreatives')?.tijelo?.object_story_spec;
+  ok(ss && ss.page_id === '2' && ss.instagram_user_id === '7', 'oglas za bannere ide s glavne stranice i glavnog Instagrama');
+  const bez = profilOglasa({ META_STRANICA_OGLASA: '2', META_IG_OGLASA: '7', META_STRANICA_IGRAONICA: '5' }, 'igraonica');
+  ok(bez.stranica === '5' && bez.ig === null, 'bez Instagrama igraonice oglas ne pada na Instagram bannera');
+  await zaustaviSve(M2, 't1');
+}
 /* ---------------- Kanali: Google Ads, ChatGPT oglasi, Pinterest ---------------- */
 {
 const metaFetch = globalThis.fetch;

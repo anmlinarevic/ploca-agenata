@@ -245,6 +245,10 @@ npx wrangler secret put META_DSA --config apps/dashboard/wrangler.jsonc
 
 3. Po želji: `META_IG_OGLASA` (id Instagram računa) i `META_PIXEL_ID` (za javljanje plaćenih narudžbi), istom
    naredbom s tim imenom.
+3a. Igraonica sa svoje stranice: `META_STRANICA_IGRAONICA` (id Facebook stranice igraonice) i `META_IG_IGRAONICA`
+   (id njezina Instagram računa). Tada kampanje za igraonicu idu s tih računa, a sve ostalo s `META_STRANICA_OGLASA` /
+   `META_IG_OGLASA`. Bez njih i igraonica ide s glavne stranice. Korisnik sustava mora imati pristup objema stranicama.
+   Za piccolini: `META_STRANICA_IGRAONICA` = 1006607469205603, `META_IG_IGRAONICA` = 17841449556256778.
 4. **Počni s malim budžetom** (npr. 30 € mjesečno) i neka agent prvi mjesec vodi uz tvoj klik (samostalni način isključen). Nakon **Pokreni** otvori Ads Manager i provjeri proračun,
    datume, publiku i tekst. Tek tada vjeruj većim iznosima. Postavi i limit potrošnje na samom oglasnom računu.
 
