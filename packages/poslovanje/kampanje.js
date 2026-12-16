@@ -133,10 +133,17 @@ async function slikaHash(env, racun, kljuc) {
   return Object.values(d.images || {})[0]?.hash ?? null;
 }
 
+/** Stranica i Instagram s kojih se oglas prikazuje. Igraonica ima vlastite (META_STRANICA_IGRAONICA, META_IG_IGRAONICA),
+ * sve ostalo ide s glavnih (META_STRANICA_OGLASA, META_IG_OGLASA). Instagram igraonice nikad ne pada na glavni račun. */
+export function profilOglasa(env, usluga) {
+  if (usluga === 'igraonica' && env.META_STRANICA_IGRAONICA) return { stranica: String(env.META_STRANICA_IGRAONICA).trim(), ig: env.META_IG_IGRAONICA ? String(env.META_IG_IGRAONICA).trim() : null };
+  return { stranica: String(env.META_STRANICA_OGLASA).trim(), ig: env.META_IG_OGLASA ? String(env.META_IG_OGLASA).trim() : null };
+}
+
 /** Stvara sve u Meti (PAUSED) i sprema id-jeve usput, pa ponovni pokušaj ne duplicira. */
 async function stvoriUMeti(env, tenant, k) {
   const racun = `act_${String(env.META_OGLASNI_RACUN).replace(/^act_/, '')}`;
-  const stranica = String(env.META_STRANICA_OGLASA);
+  const { stranica, ig } = profilOglasa(env, k.usluga);
   const ids = parse(k.meta_json) || {};
   const spremi = () => env.DB.prepare(`UPDATE kampanje SET meta_json = ?, azurirano = ? WHERE tenant_id = ? AND id = ?`).bind(JSON.stringify(ids), sada(), tenant, k.id).run();
   const p = parse(k.publika_json) || {};
@@ -164,10 +171,10 @@ async function stvoriUMeti(env, tenant, k) {
     const hash = k.objava_id ? null : await slikaHash(env, racun, k.slika_kljuc);
     ids.creative = k.objava_id ? (await meta(env, 'POST', `${racun}/adcreatives`, k.objava_kanal === 'facebook'
       ? { name: k.naziv, object_story_id: String(k.objava_id).includes('_') ? k.objava_id : `${stranica}_${k.objava_id}`, ...(poruke ? {} : { url_tags: `utm_source=meta&utm_medium=paid&utm_campaign=${k.utm_campaign}&ad_id={{ad.id}}` }) }
-      : { name: k.naziv, object_id: stranica, source_instagram_media_id: k.objava_id, ...(env.META_IG_OGLASA ? { instagram_user_id: env.META_IG_OGLASA } : {}) })).id : (await meta(env, 'POST', `${racun}/adcreatives`, {
+      : { name: k.naziv, object_id: stranica, source_instagram_media_id: k.objava_id, ...(ig ? { instagram_user_id: ig } : {}) })).id : (await meta(env, 'POST', `${racun}/adcreatives`, {
       name: k.naziv,
       object_story_spec: {
-        page_id: stranica, ...(env.META_IG_OGLASA ? { instagram_user_id: env.META_IG_OGLASA } : {}),
+        page_id: stranica, ...(ig ? { instagram_user_id: ig } : {}),
         link_data: { link: link || `https://www.facebook.com/${stranica}`, message: k.tekst, ...(k.naslov ? { name: k.naslov } : {}), ...(hash ? { image_hash: hash } : {}),
           call_to_action: poruke ? { type: 'INSTAGRAM_MESSAGE', value: { app_destination: 'INSTAGRAM_DIRECT' } } : { type: 'LEARN_MORE', value: { link } } },
       },
