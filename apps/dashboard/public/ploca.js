@@ -107,7 +107,7 @@
     var h1 = document.querySelector('.zaglavlje h1'), zag = document.querySelector('.zaglavlje'), traka = document.getElementById('u-tabovi');
     var pregled = !od && (a === 'pregled' || a === 'izvjestaji') && !!traka;
     if (traka) traka.hidden = !pregled;
-    if (!h1 || !zag || (!od && !pregled)) { if (zag) { zag.classList.remove('s-tabovima'); zag.style.minHeight = ''; } return; }
+    if (!h1 || !zag || (!od && !pregled)) { if (zag) { zag.classList.remove('s-tabovima'); zag.style.minHeight = ''; } uskladiVisinu(); return; }
     var nad = document.querySelector('.zaglavlje .nadnaslov');
     if (od) {
       var stranica = od.s.filter(function (t) { return t[0] === a; })[0];
@@ -122,6 +122,8 @@
       var t = document.createElement('div'); t.id = 'kartice-odjela'; t.className = 'tabbar'; t.setAttribute('role', 'tablist');
       t.innerHTML = od.s.map(function (x) { return '<a class="tabb" role="tab" href="' + x[2] + '" aria-selected="' + (x[0] === a) + '">' + x[1] + '</a>'; }).join('');
       omot.appendChild(t);
+      // Mobitel: kartice su u jednom redu koji se pomiče vodoravno; otvorena kartica mora biti na ekranu.
+      var akt = t.querySelector('[aria-selected="true"]'); if (akt && t.scrollWidth > t.clientWidth) t.scrollLeft = akt.offsetLeft - t.offsetLeft - 16;
     }
     var glavni = document.querySelector('main'), red = zag.querySelector('.red-zaglavlja');
     if (glavni && red) {
@@ -139,6 +141,13 @@
   }
   /* Traka kartica završava na istoj visini kao crta ispod „Pregled / Izvještaji” u izborniku lijevo. */
   function uskladiVisinu() {
+    var z = document.querySelector('.zaglavlje');
+    if (z) requestAnimationFrame(function () {
+      // Na mobitelu ostaje vidljiv samo red kartica: zaglavlje se podigne za visinu naslova i opisa.
+      var kartice = [].filter.call(z.querySelectorAll('.tabbar'), function (k) { return k.offsetHeight > 0; })[0], odmak = window.innerWidth <= 640 && kartice ? kartice.offsetTop : 0;
+      document.documentElement.style.setProperty('--odmak-zaglavlja', odmak + 'px');
+      document.documentElement.style.setProperty('--visina-zaglavlja', (z.offsetHeight - odmak) + 'px');
+    });
     var zag = document.querySelector('.zaglavlje.s-tabovima'), v = document.querySelector('.bocna-nav .vrhnav');
     if (!zag || !v) return;
     zag.style.minHeight = window.innerWidth > 900 ? Math.round(v.getBoundingClientRect().bottom + (document.querySelector('.bocna') ? document.querySelector('.bocna').scrollTop : 0)) + 'px' : '';
